@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/am-kenny/amnova/internal/config"
 	"github.com/am-kenny/amnova/internal/health"
@@ -44,7 +46,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	srv, err := httpapi.Listen(cfg.Server.ListenAddr, health.NewHandler(st))
+	mux := http.NewServeMux()
+	mux.Handle("/", health.NewHandler(st))
+	mux.Handle("/api/", httpapi.NewAPI(st, time.Now))
+
+	srv, err := httpapi.Listen(cfg.Server.ListenAddr, mux)
 	if err != nil {
 		slog.Error("server init failed", "err", err)
 		os.Exit(1)
