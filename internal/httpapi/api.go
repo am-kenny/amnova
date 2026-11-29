@@ -78,6 +78,10 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 	})), nil
 }
 
+func (a *api) UpdateApplication(context.Context, oapi.UpdateApplicationRequestObject) (oapi.UpdateApplicationResponseObject, error){
+	return nil, nil
+}
+
 func toAPI(app domain.Application) oapi.Application {
 	return oapi.Application{
 		Id:        app.ID,
