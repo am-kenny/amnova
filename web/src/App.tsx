@@ -1,7 +1,12 @@
+import ApplicationForm from './applications/ApplicationForm.tsx'
+import ApplicationList from './applications/ApplicationList.tsx'
+
 function App() {
   return (
-    <main className="grid min-h-screen place-items-center">
-      <h1 className="text-3xl font-semibold">AmNova</h1>
+    <main className="mx-auto max-w-5xl p-6">
+      <h1 className="mb-6 text-3xl font-semibold">AmNova</h1>
+      <ApplicationForm />
+      <ApplicationList />
     </main>
   )
 }
