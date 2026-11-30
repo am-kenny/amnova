@@ -1,10 +1,14 @@
 package domain
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strings"
 )
+
+// ErrNotFound is returned when the requested item does not exist.
+var ErrNotFound = errors.New("not found")
 
 // FieldErrors maps an input field to what is wrong with it.
 type FieldErrors map[string]string
