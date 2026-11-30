@@ -419,12 +419,18 @@ type UpdateApplicationResponseObject interface {
 	VisitUpdateApplicationResponse(w http.ResponseWriter) error
 }
 
-type UpdateApplication204Response struct {
-}
+type UpdateApplication204JSONResponse Application
 
-func (response UpdateApplication204Response) VisitUpdateApplicationResponse(w http.ResponseWriter) error {
+func (response UpdateApplication204JSONResponse) VisitUpdateApplicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(204)
-	return nil
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type UpdateApplication404ApplicationProblemPlusJSONResponse struct {
