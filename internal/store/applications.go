@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -59,27 +60,79 @@ func (s *Store) ListApplications(ctx context.Context) ([]domain.Application, err
 
 	apps := make([]domain.Application, 0, len(rows))
 	for _, r := range rows {
-		createdAt, err := parseTime(r.CreatedAt)
+		app, err := toApplication(r.ID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
 		if err != nil {
-			return nil, fmt.Errorf("application %d created at: %w", r.ID, err)
+			return nil, err
 		}
-
-		appliedAt, err := parseNullTime(r.AppliedAt)
-		if err != nil {
-			return nil, fmt.Errorf("application %d applied at: %w", r.ID, err)
-		}
-
-		apps = append(apps, domain.Application{
-			ID:        r.ID,
-			Company:   r.CompanyName,
-			Role:      r.Role,
-			Status:    domain.Status(r.Status),
-			AppliedAt: appliedAt,
-			CreatedAt: createdAt,
-		})
+		apps = append(apps, app)
 	}
 
 	return apps, nil
+}
+
+// ChangeApplicationStatus changes application status and returns it.
+// Returns domain.ErrNotFound for an unknown id.
+func (s *Store) ChangeApplicationStatus(ctx context.Context, id int64, status domain.Status, now time.Time) (domain.Application, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Application{}, fmt.Errorf("begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	q := sqlc.New(tx)
+
+	r, err := q.GetApplication(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Application{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Application{}, fmt.Errorf("get application: %w", err)
+	}
+
+	app, err := toApplication(r.ID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
+	if err != nil {
+		return domain.Application{}, err
+	}
+
+	app.ChangeStatus(status, now)
+
+	err = q.UpdateApplicationStatus(ctx, sqlc.UpdateApplicationStatusParams{
+		Status:    string(app.Status),
+		AppliedAt: nullTime(app.AppliedAt),
+		UpdatedAt: formatTime(now),
+		ID:        app.ID,
+	})
+	if err != nil {
+		return domain.Application{}, fmt.Errorf("update status: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return domain.Application{}, fmt.Errorf("commit: %w", err)
+	}
+
+	return app, nil
+}
+
+// toApplication builds a domain application from stored columns.
+func toApplication(id int64, company, role, status string, appliedAt sql.NullString, createdAt string) (domain.Application, error) {
+	created, err := parseTime(createdAt)
+	if err != nil {
+		return domain.Application{}, fmt.Errorf("application %d created at: %w", id, err)
+	}
+
+	applied, err := parseNullTime(appliedAt)
+	if err != nil {
+		return domain.Application{}, fmt.Errorf("application %d applied at: %w", id, err)
+	}
+
+	return domain.Application{
+		ID:        id,
+		Company:   company,
+		Role:      role,
+		Status:    domain.Status(status),
+		AppliedAt: applied,
+		CreatedAt: created,
+	}, nil
 }
 
 // formatTime returns t as RFC 3339 in UTC.

@@ -3,6 +3,7 @@ package domain_test
 import (
 	"errors"
 	"maps"
+	"reflect"
 	"testing"
 	"time"
 
@@ -96,6 +97,35 @@ func TestValidateApplicationErrors(t *testing.T) {
 			}
 			if !maps.Equal(got, tt.want) {
 				t.Errorf("Validate errors = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestApplicationChangeStatus(t *testing.T) {
+	recorded := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name          string
+		from          domain.Application
+		to            domain.Status
+		wantAppliedAt *time.Time
+	}{
+		{"leaving saved records now", domain.Application{Status: domain.StatusSaved}, domain.StatusApplied, new(now.UTC())},
+		{"later status keeps the time", domain.Application{Status: domain.StatusApplied, AppliedAt: &recorded}, domain.StatusInterviewing, &recorded},
+		{"back to saved clears the time", domain.Application{Status: domain.StatusApplied, AppliedAt: &recorded}, domain.StatusSaved, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := tt.from
+			app.ChangeStatus(tt.to, now)
+
+			if app.Status != tt.to {
+				t.Errorf("status = %q, want %q", app.Status, tt.to)
+			}
+			if !reflect.DeepEqual(app.AppliedAt, tt.wantAppliedAt) {
+				t.Errorf("applied at = %v, want %v", app.AppliedAt, tt.wantAppliedAt)
 			}
 		})
 	}
