@@ -15,6 +15,7 @@ import (
 type ApplicationStore interface {
 	CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (int64, error)
 	ListApplications(ctx context.Context) ([]domain.Application, error)
+	ChangeApplicationStatus(ctx context.Context, id int64, status domain.Status, now time.Time) (domain.Application, error)
 }
 
 // api implements the operations in openapi.yaml.
@@ -78,8 +79,31 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 	})), nil
 }
 
-func (a *api) UpdateApplication(context.Context, oapi.UpdateApplicationRequestObject) (oapi.UpdateApplicationResponseObject, error) {
-	return nil, nil
+func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationRequestObject) (oapi.UpdateApplicationResponseObject, error) {
+	status, err := domain.ParseStatus(string(req.Body.Status))
+	if err != nil {
+		return oapi.UpdateApplication422ApplicationProblemPlusJSONResponse{
+			Code:   "validation_failed",
+			Title:  "The input is not valid",
+			Errors: new(map[string]string{"status": "must be a valid status"}),
+		}, nil
+	}
+
+	// The database stores whole seconds, so the response does too
+	now := a.now().UTC().Truncate(time.Second)
+
+	app, err := a.store.ChangeApplicationStatus(ctx, req.Id, status, now)
+	if errors.Is(err, domain.ErrNotFound) {
+		return oapi.UpdateApplication404ApplicationProblemPlusJSONResponse{
+			Code:  "not_found",
+			Title: "The application does not exist",
+		}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("change application status: %w", err)
+	}
+
+	return oapi.UpdateApplication200JSONResponse(toAPI(app)), nil
 }
 
 func toAPI(app domain.Application) oapi.Application {

@@ -18,7 +18,7 @@ import (
 // now is the API clock in these tests
 var now = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 
-// fakeStore records created applications and lists apps
+// fakeStore simulates store
 type fakeStore struct {
 	created []domain.ApplicationInput
 	apps    []domain.Application
@@ -31,6 +31,16 @@ func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationIn
 
 func (s *fakeStore) ListApplications(context.Context) ([]domain.Application, error) {
 	return s.apps, nil
+}
+
+func (s *fakeStore) ChangeApplicationStatus(_ context.Context, id int64, status domain.Status, _ time.Time) (domain.Application, error) {
+	for i := range s.apps {
+		if s.apps[i].ID == id {
+			s.apps[i].Status = status
+			return s.apps[i], nil
+		}
+	}
+	return domain.Application{}, domain.ErrNotFound
 }
 
 // do sends one request to the API and returns the response
@@ -136,5 +146,68 @@ func TestListApplicationsEmpty(t *testing.T) {
 
 	if got := strings.TrimSpace(rec.Body.String()); got != "[]" {
 		t.Errorf("body = %s, want []", got)
+	}
+}
+
+func TestUpdateApplication(t *testing.T) {
+	store := &fakeStore{apps: []domain.Application{
+		{ID: 1, Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
+	}}
+
+	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", `{"status":"interviewing"}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body)
+	}
+
+	var got oapi.Application
+	decode(t, rec, "application/json", &got)
+
+	want := oapi.Application{
+		Id:        1,
+		Company:   "Aperture Science",
+		Role:      "DevOps Engineer",
+		Status:    oapi.StatusInterviewing,
+		AppliedAt: &now,
+		CreatedAt: now,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("body = %+v, want %+v", got, want)
+	}
+}
+
+func TestUpdateApplicationNotFound(t *testing.T) {
+	rec := do(t, &fakeStore{}, http.MethodPatch, "/api/v1/applications/42", `{"status":"interviewing"}`)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+
+	var got oapi.Problem
+	decode(t, rec, "application/problem+json", &got)
+
+	if got.Code != "not_found" {
+		t.Errorf("code = %q, want not_found", got.Code)
+	}
+}
+
+func TestUpdateApplicationInvalidStatus(t *testing.T) {
+	store := &fakeStore{apps: []domain.Application{{ID: 1, Status: domain.StatusApplied}}}
+
+	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", `{"status":"ghosted"}`)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
+	}
+
+	var got oapi.Problem
+	decode(t, rec, "application/problem+json", &got)
+
+	want := map[string]string{"status": "must be a valid status"}
+	if got.Errors == nil || !reflect.DeepEqual(*got.Errors, want) {
+		t.Errorf("errors = %v, want %v", got.Errors, want)
+	}
+	if got := store.apps[0].Status; got != domain.StatusApplied {
+		t.Errorf("stored status = %q, want it unchanged", got)
 	}
 }
