@@ -66,3 +66,16 @@ type Application struct {
 	AppliedAt *time.Time
 	CreatedAt time.Time
 }
+
+// ChangeStatus changes application status and records AppliedAt, if not set.
+// Resets AppliedAt if changed to StatusSaved
+func (a *Application) ChangeStatus(status Status, now time.Time) {
+	a.Status = status
+
+	switch {
+	case status == StatusSaved:
+		a.AppliedAt = nil
+	case a.AppliedAt == nil:
+		a.AppliedAt = new(now.UTC())
+	}
+}
