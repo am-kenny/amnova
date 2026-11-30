@@ -10,6 +10,38 @@ import (
 	"database/sql"
 )
 
+const getApplication = `-- name: GetApplication :one
+SELECT a.id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
+FROM applications a
+JOIN companies c ON c.id = a.company_id
+WHERE a.id = ?
+`
+
+type GetApplicationRow struct {
+	ID          int64
+	CompanyName string
+	Role        string
+	Status      string
+	AppliedAt   sql.NullString
+	CreatedAt   string
+	UpdatedAt   string
+}
+
+func (q *Queries) GetApplication(ctx context.Context, id int64) (GetApplicationRow, error) {
+	row := q.db.QueryRowContext(ctx, getApplication, id)
+	var i GetApplicationRow
+	err := row.Scan(
+		&i.ID,
+		&i.CompanyName,
+		&i.Role,
+		&i.Status,
+		&i.AppliedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const insertApplication = `-- name: InsertApplication :one
 INSERT INTO applications (company_id, role, status, applied_at, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -93,4 +125,27 @@ func (q *Queries) ListApplications(ctx context.Context) ([]ListApplicationsRow, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateApplicationStatus = `-- name: UpdateApplicationStatus :exec
+UPDATE applications
+SET status = ?, applied_at = ?, updated_at = ?
+WHERE id = ?
+`
+
+type UpdateApplicationStatusParams struct {
+	Status    string
+	AppliedAt sql.NullString
+	UpdatedAt string
+	ID        int64
+}
+
+func (q *Queries) UpdateApplicationStatus(ctx context.Context, arg UpdateApplicationStatusParams) error {
+	_, err := q.db.ExecContext(ctx, updateApplicationStatus,
+		arg.Status,
+		arg.AppliedAt,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
 }
