@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -97,5 +98,66 @@ func TestCreateApplicationIsAtomic(t *testing.T) {
 	}
 	if n != 0 {
 		t.Errorf("companies = %d, want 0: the failed insert must roll back the company", n)
+	}
+}
+
+func TestChangeApplicationStatus(t *testing.T) {
+	s := mustMigrate(t)
+	applied := created.Add(time.Hour).UTC()
+
+	id, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
+		Company: "Aperture Science",
+		Role:    "DevOps Engineer",
+		Status:  domain.StatusSaved,
+	}, created)
+	if err != nil {
+		t.Fatalf("CreateApplication: %v", err)
+	}
+
+	// Leaving Saved records the time, later changes keep it, Saved clears it
+	steps := []struct {
+		status        domain.Status
+		now           time.Time
+		wantAppliedAt *time.Time
+	}{
+		{domain.StatusApplied, applied, &applied},
+		{domain.StatusInterviewing, applied.Add(time.Hour), &applied},
+		{domain.StatusSaved, applied.Add(2 * time.Hour), nil},
+	}
+
+	for _, step := range steps {
+		got, err := s.ChangeApplicationStatus(t.Context(), id, step.status, step.now)
+		if err != nil {
+			t.Fatalf("ChangeApplicationStatus(%s): %v", step.status, err)
+		}
+
+		want := domain.Application{
+			ID:        id,
+			Company:   "Aperture Science",
+			Role:      "DevOps Engineer",
+			Status:    step.status,
+			AppliedAt: step.wantAppliedAt,
+			CreatedAt: created.UTC(),
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("ChangeApplicationStatus(%s) =\n%+v\nwant\n%+v", step.status, got, want)
+		}
+
+		stored, err := s.ListApplications(t.Context())
+		if err != nil {
+			t.Fatalf("ListApplications: %v", err)
+		}
+		if !reflect.DeepEqual(stored, []domain.Application{want}) {
+			t.Errorf("stored after %s =\n%+v\nwant\n%+v", step.status, stored, want)
+		}
+	}
+}
+
+func TestChangeApplicationStatusNotFound(t *testing.T) {
+	s := mustMigrate(t)
+
+	_, err := s.ChangeApplicationStatus(t.Context(), 42, domain.StatusApplied, created)
+	if !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("ChangeApplicationStatus error = %v, want ErrNotFound", err)
 	}
 }
