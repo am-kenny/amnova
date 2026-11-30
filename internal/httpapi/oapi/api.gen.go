@@ -419,16 +419,16 @@ type UpdateApplicationResponseObject interface {
 	VisitUpdateApplicationResponse(w http.ResponseWriter) error
 }
 
-type UpdateApplication204JSONResponse Application
+type UpdateApplication200JSONResponse Application
 
-func (response UpdateApplication204JSONResponse) VisitUpdateApplicationResponse(w http.ResponseWriter) error {
+func (response UpdateApplication200JSONResponse) VisitUpdateApplicationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(204)
+	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
