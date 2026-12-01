@@ -9,6 +9,110 @@ import (
 	"context"
 )
 
+const deleteCompany = `-- name: DeleteCompany :execrows
+DELETE FROM companies
+WHERE id = ?
+`
+
+func (q *Queries) DeleteCompany(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteCompany, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const getCompany = `-- name: GetCompany :one
+SELECT id, name, created_at, updated_at FROM companies
+WHERE id = ?
+`
+
+func (q *Queries) GetCompany(ctx context.Context, id int64) (Company, error) {
+	row := q.db.QueryRowContext(ctx, getCompany, id)
+	var i Company
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertCompany = `-- name: InsertCompany :one
+INSERT INTO companies (name, created_at, updated_at)
+VALUES (?, ?, ?)
+RETURNING id, name, created_at, updated_at
+`
+
+type InsertCompanyParams struct {
+	Name      string
+	CreatedAt string
+	UpdatedAt string
+}
+
+func (q *Queries) InsertCompany(ctx context.Context, arg InsertCompanyParams) (Company, error) {
+	row := q.db.QueryRowContext(ctx, insertCompany, arg.Name, arg.CreatedAt, arg.UpdatedAt)
+	var i Company
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listCompanies = `-- name: ListCompanies :many
+SELECT id, name, created_at, updated_at FROM companies
+ORDER BY name
+`
+
+func (q *Queries) ListCompanies(ctx context.Context) ([]Company, error) {
+	rows, err := q.db.QueryContext(ctx, listCompanies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Company
+	for rows.Next() {
+		var i Company
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateCompany = `-- name: UpdateCompany :exec
+UPDATE companies
+SET name = ?, updated_at = ?
+WHERE id = ?
+`
+
+type UpdateCompanyParams struct {
+	Name      string
+	UpdatedAt string
+	ID        int64
+}
+
+func (q *Queries) UpdateCompany(ctx context.Context, arg UpdateCompanyParams) error {
+	_, err := q.db.ExecContext(ctx, updateCompany, arg.Name, arg.UpdatedAt, arg.ID)
+	return err
+}
+
 const upsertCompany = `-- name: UpsertCompany :one
 INSERT INTO companies (name, created_at, updated_at)
 VALUES (?, ?, ?)
