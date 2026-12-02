@@ -70,6 +70,101 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /companies:
+    get:
+      operationId: listCompanies
+      summary: List companies, sorted by name
+      responses:
+        "200":
+          description: All companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Company"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createCompany
+      summary: Add a company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyInput"
+      responses:
+        "201":
+          description: The company was added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /companies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      operationId: getCompany
+      summary: Get a company
+      responses:
+        "200":
+          description: The company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateCompany
+      summary: Update a company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyUpdate"
+      responses:
+        "200":
+          description: The company was updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteCompany
+      summary: Delete a company
+      responses:
+        "204":
+          description: The company was deleted
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   schemas:
     Status:
@@ -116,6 +211,31 @@ components:
       properties:
         status:
           $ref: "#/components/schemas/Status"
+    CompanyInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Must be unique, ignoring case.
+    Company:
+      type: object
+      required: [id, name, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    CompanyUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Must be unique, ignoring case.
     Problem:
       description: An error in the RFC 9457 problem details format.
       type: object

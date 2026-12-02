@@ -11,7 +11,13 @@ import (
 	"github.com/am-kenny/amnova/internal/httpapi/oapi"
 )
 
-// ApplicationStore is what the API needs from storage.
+// Store is what the API needs from storage.
+type Store interface {
+	ApplicationStore
+	CompanyStore
+}
+
+// ApplicationStore is what the application endpoints need from storage.
 type ApplicationStore interface {
 	CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (int64, error)
 	ListApplications(ctx context.Context) ([]domain.Application, error)
@@ -20,12 +26,12 @@ type ApplicationStore interface {
 
 // api implements the operations in openapi.yaml.
 type api struct {
-	store ApplicationStore
+	store Store
 	now   func() time.Time
 }
 
 // NewAPI returns the API routes under /api/v1.
-func NewAPI(store ApplicationStore, now func() time.Time) http.Handler {
+func NewAPI(store Store, now func() time.Time) http.Handler {
 	strict := oapi.NewStrictHandler(&api{store: store, now: now}, nil)
 
 	return oapi.HandlerWithOptions(strict, oapi.StdHTTPServerOptions{BaseURL: "/api/v1"})
