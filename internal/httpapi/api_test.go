@@ -20,8 +20,9 @@ var now = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 
 // fakeStore simulates store
 type fakeStore struct {
-	created []domain.ApplicationInput
-	apps    []domain.Application
+	created   []domain.ApplicationInput
+	apps      []domain.Application
+	companies []domain.Company
 }
 
 func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationInput, _ time.Time) (int64, error) {
