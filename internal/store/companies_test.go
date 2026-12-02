@@ -14,32 +14,41 @@ import (
 func mustCreateCompany(t *testing.T, s *Store, name string, now time.Time) int64 {
 	t.Helper()
 
-	id, err := s.CreateCompany(t.Context(), domain.CompanyInput{Name: name}, now)
+	c, err := s.CreateCompany(t.Context(), domain.CompanyInput{Name: name}, now)
 	if err != nil {
 		t.Fatalf("CreateCompany(%s): %v", name, err)
 	}
 
-	return id
+	return c.ID
 }
 
 func TestCreateCompany(t *testing.T) {
 	s := mustMigrate(t)
 
-	id := mustCreateCompany(t, s, "Aperture Science", created)
+	got, err := s.CreateCompany(t.Context(), domain.CompanyInput{Name: "Aperture Science"}, created)
+	if err != nil {
+		t.Fatalf("CreateCompany: %v", err)
+	}
+
+	// Returned as stored, with the time back in UTC
+	want := domain.Company{ID: got.ID, Name: "Aperture Science", CreatedAt: created.UTC()}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("CreateCompany = %+v, want %+v", got, want)
+	}
 
 	// Times are stored as RFC 3339 in UTC, so they sort correctly as text
 	var name, createdAt, updatedAt string
-	err := s.db.QueryRowContext(t.Context(),
-		"SELECT name, created_at, updated_at FROM companies WHERE id = ?", id,
+	err = s.db.QueryRowContext(t.Context(),
+		"SELECT name, created_at, updated_at FROM companies WHERE id = ?", got.ID,
 	).Scan(&name, &createdAt, &updatedAt)
 	if err != nil {
 		t.Fatalf("read company: %v", err)
 	}
 
-	got := []string{name, createdAt, updatedAt}
-	want := []string{"Aperture Science", "2026-11-25T09:00:00Z", "2026-11-25T09:00:00Z"}
-	if !slices.Equal(got, want) {
-		t.Errorf("stored %v, want %v", got, want)
+	stored := []string{name, createdAt, updatedAt}
+	wantStored := []string{"Aperture Science", "2026-11-25T09:00:00Z", "2026-11-25T09:00:00Z"}
+	if !slices.Equal(stored, wantStored) {
+		t.Errorf("stored %v, want %v", stored, wantStored)
 	}
 }
 

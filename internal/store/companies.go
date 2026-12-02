@@ -14,24 +14,24 @@ import (
 	"github.com/am-kenny/amnova/internal/store/sqlc"
 )
 
-// CreateCompany stores a validated company and returns its id.
+// CreateCompany stores a validated company and returns it.
 // Returns domain.ErrCompanyExists if the name is not unique.
-func (s *Store) CreateCompany(ctx context.Context, in domain.CompanyInput, now time.Time) (int64, error) {
+func (s *Store) CreateCompany(ctx context.Context, in domain.CompanyInput, now time.Time) (domain.Company, error) {
 	stamp := formatTime(now)
 
-	c, err := sqlc.New(s.db).InsertCompany(ctx, sqlc.InsertCompanyParams{
+	r, err := sqlc.New(s.db).InsertCompany(ctx, sqlc.InsertCompanyParams{
 		Name:      in.Name,
 		CreatedAt: stamp,
 		UpdatedAt: stamp,
 	})
 	if isConstraint(err, sqlite3.SQLITE_CONSTRAINT_UNIQUE) {
-		return 0, domain.ErrCompanyExists
+		return domain.Company{}, domain.ErrCompanyExists
 	}
 	if err != nil {
-		return 0, fmt.Errorf("insert company: %w", err)
+		return domain.Company{}, fmt.Errorf("insert company: %w", err)
 	}
 
-	return c.ID, nil
+	return toCompany(r)
 }
 
 // ListCompanies returns all companies sorted by name.
