@@ -25,7 +25,7 @@ func (a *api) ListApplications(ctx context.Context, _ oapi.ListApplicationsReque
 
 	resp := make(oapi.ListApplications200JSONResponse, 0, len(apps))
 	for _, app := range apps {
-		resp = append(resp, toAPI(app))
+		resp = append(resp, applicationToAPI(app))
 	}
 
 	return resp, nil
@@ -55,7 +55,7 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 		return nil, fmt.Errorf("create application: %w", err)
 	}
 
-	return oapi.CreateApplication201JSONResponse(toAPI(domain.Application{
+	return oapi.CreateApplication201JSONResponse(applicationToAPI(domain.Application{
 		ID:        id,
 		Company:   in.Company,
 		Role:      in.Role,
@@ -89,10 +89,10 @@ func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationR
 		return nil, fmt.Errorf("change application status: %w", err)
 	}
 
-	return oapi.UpdateApplication200JSONResponse(toAPI(app)), nil
+	return oapi.UpdateApplication200JSONResponse(applicationToAPI(app)), nil
 }
 
-func toAPI(app domain.Application) oapi.Application {
+func applicationToAPI(app domain.Application) oapi.Application {
 	return oapi.Application{
 		Id:        app.ID,
 		Company:   app.Company,
