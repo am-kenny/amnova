@@ -3,7 +3,6 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -77,23 +76,6 @@ func (s *fakeStore) companyNamed(name string, skipID int64) bool {
 	return slices.ContainsFunc(s.companies, func(c domain.Company) bool {
 		return c.ID != skipID && strings.EqualFold(c.Name, name)
 	})
-}
-
-// wantProblem checks that the response is a problem with the status and code
-func wantProblem(t *testing.T, rec *httptest.ResponseRecorder, status int, code string) oapi.Problem {
-	t.Helper()
-	if rec.Code != status {
-		t.Fatalf("status = %d, want %d: %s", rec.Code, status, rec.Body)
-	}
-
-	var got oapi.Problem
-	decode(t, rec, "application/problem+json", &got)
-
-	if got.Code != code {
-		t.Errorf("code = %q, want %q", got.Code, code)
-	}
-
-	return got
 }
 
 func TestCreateCompany(t *testing.T) {
