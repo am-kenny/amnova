@@ -9,6 +9,7 @@ import (
 
 	"github.com/am-kenny/amnova/internal/domain"
 	"github.com/am-kenny/amnova/internal/httpapi"
+	"github.com/am-kenny/amnova/internal/httpapi/oapi"
 )
 
 // now is the API clock in these tests
@@ -40,4 +41,21 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder, wantType string, v any
 	if err := json.NewDecoder(rec.Body).Decode(v); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
+}
+
+// wantProblem checks that the response is a problem with the status and code
+func wantProblem(t *testing.T, rec *httptest.ResponseRecorder, status int, code string) oapi.Problem {
+	t.Helper()
+	if rec.Code != status {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, status, rec.Body)
+	}
+
+	var got oapi.Problem
+	decode(t, rec, "application/problem+json", &got)
+
+	if got.Code != code {
+		t.Errorf("code = %q, want %q", got.Code, code)
+	}
+
+	return got
 }

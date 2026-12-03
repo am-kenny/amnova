@@ -65,16 +65,7 @@ func TestCreateApplicationInvalid(t *testing.T) {
 
 	rec := do(t, store, http.MethodPost, "/api/v1/applications", `{"company":"","role":"  ","status":"offer"}`)
 
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
-	}
-
-	var got oapi.Problem
-	decode(t, rec, "application/problem+json", &got)
-
-	if got.Code != "validation_failed" {
-		t.Errorf("code = %q, want validation_failed", got.Code)
-	}
+	got := wantProblem(t, rec, http.StatusUnprocessableEntity, "validation_failed")
 	want := map[string]string{"company": "required", "role": "required", "status": "must be saved or applied"}
 	if got.Errors == nil || !reflect.DeepEqual(*got.Errors, want) {
 		t.Errorf("errors = %v, want %v", got.Errors, want)
@@ -146,16 +137,7 @@ func TestUpdateApplication(t *testing.T) {
 func TestUpdateApplicationNotFound(t *testing.T) {
 	rec := do(t, &fakeStore{}, http.MethodPatch, "/api/v1/applications/42", `{"status":"interviewing"}`)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
-	}
-
-	var got oapi.Problem
-	decode(t, rec, "application/problem+json", &got)
-
-	if got.Code != "not_found" {
-		t.Errorf("code = %q, want not_found", got.Code)
-	}
+	wantProblem(t, rec, http.StatusNotFound, "not_found")
 }
 
 func TestUpdateApplicationInvalidStatus(t *testing.T) {
@@ -163,13 +145,7 @@ func TestUpdateApplicationInvalidStatus(t *testing.T) {
 
 	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", `{"status":"ghosted"}`)
 
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
-	}
-
-	var got oapi.Problem
-	decode(t, rec, "application/problem+json", &got)
-
+	got := wantProblem(t, rec, http.StatusUnprocessableEntity, "validation_failed")
 	want := map[string]string{"status": "must be a valid status"}
 	if got.Errors == nil || !reflect.DeepEqual(*got.Errors, want) {
 		t.Errorf("errors = %v, want %v", got.Errors, want)
