@@ -94,7 +94,7 @@ function ApplicationList() {
       <tbody>
         {data.map((app) => (
           <tr key={app.id} className="border-b last:border-0">
-            <td className="py-2">{app.company}</td>
+            <td className="py-2">{app.company.name}</td>
             <td className="py-2">{app.role}</td>
             <td className="py-2">
               <StatusSelect application={app} />
