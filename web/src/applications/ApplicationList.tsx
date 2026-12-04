@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
+import { useUpdateApplication } from './useUpdateApplication.ts'
 
 type Application = components['schemas']['Application']
 type Status = components['schemas']['Status']
@@ -18,33 +19,17 @@ const statusLabels: Record<Status, string> = {
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
 function StatusSelect({ application }: { application: Application }) {
-  const queryClient = useQueryClient()
-  const mutation = useMutation({
-    mutationFn: async (next: Status) => {
-      const { data, error } = await api.PATCH('/applications/{id}', {
-        params: { path: { id: application.id } },
-        body: { status: next },
-      })
-      if (error) throw new ProblemError(error)
-      return data
-    },
-    // Put the updated application into the cached list, no refetch needed
-    onSuccess: (updated) => {
-      queryClient.setQueryData<Application[]>(['applications'], (apps) =>
-        apps?.map((app) => (app.id === updated.id ? updated : app)),
-      )
-    },
-  })
+  const mutation = useUpdateApplication(application.id)
 
   // Show the picked status while the request runs
-  const selected = mutation.isPending ? mutation.variables : application.status
+  const selected = mutation.isPending ? mutation.variables.status : application.status
 
   function handleChange(next: Status) {
     const clearsDate = next === 'saved' && application.applied_at != null
     if (clearsDate && !window.confirm('Move back to Saved? This clears the applied date.')) {
       return
     }
-    mutation.mutate(next)
+    mutation.mutate({ status: next })
   }
 
   return (
