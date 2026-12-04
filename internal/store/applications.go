@@ -7,9 +7,10 @@ import (
 	"fmt"
 	"time"
 
+	sqlite3 "modernc.org/sqlite/lib"
+
 	"github.com/am-kenny/amnova/internal/domain"
 	"github.com/am-kenny/amnova/internal/store/sqlc"
-	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // CreateApplication stores a validated application, creating its company
