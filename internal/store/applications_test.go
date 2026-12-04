@@ -17,7 +17,7 @@ func TestCreateApplication(t *testing.T) {
 	s := mustMigrate(t)
 	appliedAt := created.Add(-time.Hour)
 
-	id, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
+	app, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
 		Company:   "Aperture Science",
 		Role:      "DevOps Engineer",
 		Status:    domain.StatusApplied,
@@ -32,7 +32,7 @@ func TestCreateApplication(t *testing.T) {
 	err = s.db.QueryRowContext(t.Context(), `
 		SELECT c.name, a.role, a.status, a.applied_at, a.created_at
 		FROM applications a JOIN companies c ON c.id = a.company_id
-		WHERE a.id = ?`, id,
+		WHERE a.id = ?`, app.ID,
 	).Scan(&company, &role, &status, &applied, &createdAt)
 	if err != nil {
 		t.Fatalf("read application: %v", err)
@@ -55,13 +55,22 @@ func TestCreateAndListApplications(t *testing.T) {
 	}
 	clocks := []time.Time{created, later}
 
-	ids := make([]int64, len(inputs))
+	apps := make([]domain.Application, len(inputs))
 	for i, in := range inputs {
-		id, err := s.CreateApplication(t.Context(), in, clocks[i])
+		app, err := s.CreateApplication(t.Context(), in, clocks[i])
 		if err != nil {
 			t.Fatalf("CreateApplication(%s): %v", in.Company, err)
 		}
-		ids[i] = id
+		apps[i] = app
+	}
+
+	// Times come back in UTC
+	want := []domain.Application{
+		{ID: apps[0].ID, Company: domain.CompanyRef{ID: apps[0].Company.ID, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: created.UTC()},
+		{ID: apps[1].ID, Company: domain.CompanyRef{ID: apps[1].Company.ID, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, CreatedAt: later},
+	}
+	if !reflect.DeepEqual(apps, want) {
+		t.Errorf("CreateApplication returned\n%+v\nwant\n%+v", apps, want)
 	}
 
 	got, err := s.ListApplications(t.Context())
@@ -69,13 +78,34 @@ func TestCreateAndListApplications(t *testing.T) {
 		t.Fatalf("ListApplications: %v", err)
 	}
 
-	// Newest first, times back in UTC
-	want := []domain.Application{
-		{ID: ids[1], Company: "Black Mesa", Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, CreatedAt: later},
-		{ID: ids[0], Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: created.UTC()},
+	// Newest first
+	if !reflect.DeepEqual(got, []domain.Application{want[1], want[0]}) {
+		t.Errorf("ListApplications =\n%+v\nwant\n%+v", got, []domain.Application{want[1], want[0]})
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("ListApplications =\n%+v\nwant\n%+v", got, want)
+	if apps[0].Company.ID == apps[1].Company.ID {
+		t.Errorf("both applications have company %d, want two companies", apps[0].Company.ID)
+	}
+}
+
+func TestCreateApplicationKeepsCompanySpelling(t *testing.T) {
+	s := mustMigrate(t)
+
+	var apps [2]domain.Application
+	for i, company := range []string{"Aperture Science", "APERTURE SCIENCE"} {
+		app, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
+			Company: company,
+			Role:    "DevOps Engineer",
+			Status:  domain.StatusSaved,
+		}, created)
+		if err != nil {
+			t.Fatalf("CreateApplication(%s): %v", company, err)
+		}
+		apps[i] = app
+	}
+
+	// The second name matches the first company, which keeps its spelling
+	if apps[1].Company != apps[0].Company {
+		t.Errorf("second application company = %+v, want %+v", apps[1].Company, apps[0].Company)
 	}
 }
 
@@ -105,7 +135,7 @@ func TestChangeApplicationStatus(t *testing.T) {
 	s := mustMigrate(t)
 	applied := created.Add(time.Hour).UTC()
 
-	id, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
+	app, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
 		Company: "Aperture Science",
 		Role:    "DevOps Engineer",
 		Status:  domain.StatusSaved,
@@ -126,14 +156,14 @@ func TestChangeApplicationStatus(t *testing.T) {
 	}
 
 	for _, step := range steps {
-		got, err := s.ChangeApplicationStatus(t.Context(), id, step.status, step.now)
+		got, err := s.ChangeApplicationStatus(t.Context(), app.ID, step.status, step.now)
 		if err != nil {
 			t.Fatalf("ChangeApplicationStatus(%s): %v", step.status, err)
 		}
 
 		want := domain.Application{
-			ID:        id,
-			Company:   "Aperture Science",
+			ID:        app.ID,
+			Company:   app.Company,
 			Role:      "DevOps Engineer",
 			Status:    step.status,
 			AppliedAt: step.wantAppliedAt,

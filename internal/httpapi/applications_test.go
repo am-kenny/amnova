@@ -12,9 +12,16 @@ import (
 	"github.com/am-kenny/amnova/internal/httpapi/oapi"
 )
 
-func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationInput, _ time.Time) (int64, error) {
+func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error) {
 	s.created = append(s.created, in)
-	return int64(len(s.created)), nil
+	return domain.Application{
+		ID:        int64(len(s.created)),
+		Company:   domain.CompanyRef{ID: 1, Name: in.Company},
+		Role:      in.Role,
+		Status:    in.Status,
+		AppliedAt: in.AppliedAt,
+		CreatedAt: now,
+	}, nil
 }
 
 func (s *fakeStore) ListApplications(context.Context) ([]domain.Application, error) {
@@ -46,7 +53,7 @@ func TestCreateApplication(t *testing.T) {
 
 	want := oapi.Application{
 		Id:        1,
-		Company:   "Aperture Science",
+		Company:   oapi.CompanyRef{Id: 1, Name: "Aperture Science"},
 		Role:      "DevOps Engineer",
 		Status:    oapi.StatusApplied,
 		AppliedAt: &now,
@@ -77,8 +84,8 @@ func TestCreateApplicationInvalid(t *testing.T) {
 
 func TestListApplications(t *testing.T) {
 	store := &fakeStore{apps: []domain.Application{
-		{ID: 2, Company: "Black Mesa", Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
-		{ID: 1, Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: now},
+		{ID: 2, Company: domain.CompanyRef{ID: 2, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
+		{ID: 1, Company: domain.CompanyRef{ID: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: now},
 	}}
 
 	rec := do(t, store, http.MethodGet, "/api/v1/applications", "")
@@ -91,8 +98,8 @@ func TestListApplications(t *testing.T) {
 	decode(t, rec, "application/json", &got)
 
 	want := []oapi.Application{
-		{Id: 2, Company: "Black Mesa", Role: "Platform Engineer", Status: oapi.StatusApplied, AppliedAt: &now, CreatedAt: now},
-		{Id: 1, Company: "Aperture Science", Role: "DevOps Engineer", Status: oapi.StatusSaved, CreatedAt: now},
+		{Id: 2, Company: oapi.CompanyRef{Id: 2, Name: "Black Mesa"}, Role: "Platform Engineer", Status: oapi.StatusApplied, AppliedAt: &now, CreatedAt: now},
+		{Id: 1, Company: oapi.CompanyRef{Id: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: oapi.StatusSaved, CreatedAt: now},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %+v, want %+v", got, want)
@@ -109,7 +116,7 @@ func TestListApplicationsEmpty(t *testing.T) {
 
 func TestUpdateApplication(t *testing.T) {
 	store := &fakeStore{apps: []domain.Application{
-		{ID: 1, Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
+		{ID: 1, Company: domain.CompanyRef{Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
 	}}
 
 	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", `{"status":"interviewing"}`)
@@ -123,7 +130,7 @@ func TestUpdateApplication(t *testing.T) {
 
 	want := oapi.Application{
 		Id:        1,
-		Company:   "Aperture Science",
+		Company:   oapi.CompanyRef{Name: "Aperture Science"},
 		Role:      "DevOps Engineer",
 		Status:    oapi.StatusInterviewing,
 		AppliedAt: &now,

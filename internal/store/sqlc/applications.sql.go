@@ -11,7 +11,7 @@ import (
 )
 
 const getApplication = `-- name: GetApplication :one
-SELECT a.id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
+SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
 FROM applications a
 JOIN companies c ON c.id = a.company_id
 WHERE a.id = ?
@@ -19,6 +19,7 @@ WHERE a.id = ?
 
 type GetApplicationRow struct {
 	ID          int64
+	CompanyID   int64
 	CompanyName string
 	Role        string
 	Status      string
@@ -32,6 +33,7 @@ func (q *Queries) GetApplication(ctx context.Context, id int64) (GetApplicationR
 	var i GetApplicationRow
 	err := row.Scan(
 		&i.ID,
+		&i.CompanyID,
 		&i.CompanyName,
 		&i.Role,
 		&i.Status,
@@ -80,7 +82,7 @@ func (q *Queries) InsertApplication(ctx context.Context, arg InsertApplicationPa
 }
 
 const listApplications = `-- name: ListApplications :many
-SELECT a.id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
+SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
 FROM applications a
 JOIN companies c ON c.id = a.company_id
 ORDER BY a.created_at DESC, a.id DESC
@@ -88,6 +90,7 @@ ORDER BY a.created_at DESC, a.id DESC
 
 type ListApplicationsRow struct {
 	ID          int64
+	CompanyID   int64
 	CompanyName string
 	Role        string
 	Status      string
@@ -107,6 +110,7 @@ func (q *Queries) ListApplications(ctx context.Context) ([]ListApplicationsRow, 
 		var i ListApplicationsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.CompanyID,
 			&i.CompanyName,
 			&i.Role,
 			&i.Status,

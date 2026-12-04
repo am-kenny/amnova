@@ -60,7 +60,7 @@ func (in ApplicationInput) Validate(now time.Time) (ApplicationInput, error) {
 // Application is a stored application.
 type Application struct {
 	ID        int64
-	Company   string
+	Company   CompanyRef
 	Role      string
 	Status    Status
 	AppliedAt *time.Time
@@ -68,7 +68,7 @@ type Application struct {
 }
 
 // ChangeStatus changes application status and records AppliedAt, if not set.
-// Resets AppliedAt if changed to StatusSaved
+// Resets AppliedAt if changed to StatusSaved.
 func (a *Application) ChangeStatus(status Status, now time.Time) {
 	a.Status = status
 

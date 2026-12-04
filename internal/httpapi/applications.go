@@ -12,7 +12,7 @@ import (
 
 // ApplicationStore is what the application endpoints need from storage.
 type ApplicationStore interface {
-	CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (int64, error)
+	CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error)
 	ListApplications(ctx context.Context) ([]domain.Application, error)
 	ChangeApplicationStatus(ctx context.Context, id int64, status domain.Status, now time.Time) (domain.Application, error)
 }
@@ -50,19 +50,12 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 		}, nil
 	}
 
-	id, err := a.store.CreateApplication(ctx, in, now)
+	app, err := a.store.CreateApplication(ctx, in, now)
 	if err != nil {
 		return nil, fmt.Errorf("create application: %w", err)
 	}
 
-	return oapi.CreateApplication201JSONResponse(applicationToAPI(domain.Application{
-		ID:        id,
-		Company:   in.Company,
-		Role:      in.Role,
-		Status:    in.Status,
-		AppliedAt: in.AppliedAt,
-		CreatedAt: now,
-	})), nil
+	return oapi.CreateApplication201JSONResponse(applicationToAPI(app)), nil
 }
 
 func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationRequestObject) (oapi.UpdateApplicationResponseObject, error) {
@@ -95,7 +88,7 @@ func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationR
 func applicationToAPI(app domain.Application) oapi.Application {
 	return oapi.Application{
 		Id:        app.ID,
-		Company:   app.Company,
+		Company:   oapi.CompanyRef{Id: app.Company.ID, Name: app.Company.Name},
 		Role:      app.Role,
 		Status:    oapi.Status(app.Status),
 		AppliedAt: app.AppliedAt,

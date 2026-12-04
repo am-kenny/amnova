@@ -4,13 +4,13 @@ VALUES (?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: ListApplications :many
-SELECT a.id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
+SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
 FROM applications a
 JOIN companies c ON c.id = a.company_id
 ORDER BY a.created_at DESC, a.id DESC;
 
 -- name: GetApplication :one
-SELECT a.id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
+SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
 FROM applications a
 JOIN companies c ON c.id = a.company_id
 WHERE a.id = ?;

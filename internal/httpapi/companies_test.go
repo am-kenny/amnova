@@ -62,8 +62,7 @@ func (s *fakeStore) DeleteCompany(_ context.Context, id int64) error {
 		return domain.ErrNotFound
 	}
 
-	name := s.companies[i].Name
-	if slices.ContainsFunc(s.apps, func(a domain.Application) bool { return a.Company == name }) {
+	if slices.ContainsFunc(s.apps, func(a domain.Application) bool { return a.Company.ID == id }) {
 		return domain.ErrCompanyInUse
 	}
 
@@ -254,7 +253,7 @@ func TestDeleteCompanyNotFound(t *testing.T) {
 func TestDeleteCompanyInUse(t *testing.T) {
 	store := &fakeStore{
 		companies: []domain.Company{{ID: 1, Name: "Aperture Science", CreatedAt: now}},
-		apps:      []domain.Application{{ID: 1, Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: now}},
+		apps:      []domain.Application{{ID: 1, Company: domain.CompanyRef{ID: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: now}},
 	}
 
 	rec := do(t, store, http.MethodDelete, "/api/v1/companies/1", "")

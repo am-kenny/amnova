@@ -193,7 +193,7 @@ components:
           type: integer
           format: int64
         company:
-          type: string
+          $ref: "#/components/schemas/CompanyRef"
         role:
           type: string
         status:
@@ -236,6 +236,15 @@ components:
         name:
           type: string
           description: Must be unique, ignoring case.
+    CompanyRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
     Problem:
       description: An error in the RFC 9457 problem details format.
       type: object
