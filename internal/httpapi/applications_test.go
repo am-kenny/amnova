@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,14 +29,26 @@ func (s *fakeStore) ListApplications(context.Context) ([]domain.Application, err
 	return s.apps, nil
 }
 
-func (s *fakeStore) ChangeApplicationStatus(_ context.Context, id int64, status domain.Status, _ time.Time) (domain.Application, error) {
-	for i := range s.apps {
-		if s.apps[i].ID == id {
-			s.apps[i].Status = status
-			return s.apps[i], nil
+func (s *fakeStore) UpdateApplication(_ context.Context, id int64, u domain.ApplicationUpdate, now time.Time) (domain.Application, error) {
+	i := slices.IndexFunc(s.apps, func(a domain.Application) bool { return a.ID == id })
+	if i < 0 {
+		return domain.Application{}, domain.ErrNotFound
+	}
+
+	app := s.apps[i]
+	if err := app.Update(u, now); err != nil {
+		return domain.Application{}, err
+	}
+
+	// Fill in the company name, as the store reads it back
+	for _, c := range s.companies {
+		if c.ID == app.Company.ID {
+			app.Company.Name = c.Name
 		}
 	}
-	return domain.Application{}, domain.ErrNotFound
+
+	s.apps[i] = app
+	return app, nil
 }
 
 func TestCreateApplication(t *testing.T) {
@@ -115,11 +128,15 @@ func TestListApplicationsEmpty(t *testing.T) {
 }
 
 func TestUpdateApplication(t *testing.T) {
-	store := &fakeStore{apps: []domain.Application{
-		{ID: 1, Company: domain.CompanyRef{Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
-	}}
+	store := &fakeStore{
+		companies: []domain.Company{{ID: 1, Name: "Aperture Science"}, {ID: 2, Name: "Black Mesa"}},
+		apps: []domain.Application{
+			{ID: 1, Company: domain.CompanyRef{ID: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
+		},
+	}
 
-	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", `{"status":"interviewing"}`)
+	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1",
+		`{"company_id":2,"role":"SRE","status":"interviewing"}`)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body)
@@ -130,8 +147,8 @@ func TestUpdateApplication(t *testing.T) {
 
 	want := oapi.Application{
 		Id:        1,
-		Company:   oapi.CompanyRef{Name: "Aperture Science"},
-		Role:      "DevOps Engineer",
+		Company:   oapi.CompanyRef{Id: 2, Name: "Black Mesa"},
+		Role:      "SRE",
 		Status:    oapi.StatusInterviewing,
 		AppliedAt: &now,
 		CreatedAt: now,
@@ -141,13 +158,7 @@ func TestUpdateApplication(t *testing.T) {
 	}
 }
 
-func TestUpdateApplicationNotFound(t *testing.T) {
-	rec := do(t, &fakeStore{}, http.MethodPatch, "/api/v1/applications/42", `{"status":"interviewing"}`)
-
-	wantProblem(t, rec, http.StatusNotFound, "not_found")
-}
-
-func TestUpdateApplicationInvalidStatus(t *testing.T) {
+func TestUpdateApplicationInvalid(t *testing.T) {
 	store := &fakeStore{apps: []domain.Application{{ID: 1, Status: domain.StatusApplied}}}
 
 	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", `{"status":"ghosted"}`)
@@ -157,7 +168,10 @@ func TestUpdateApplicationInvalidStatus(t *testing.T) {
 	if got.Errors == nil || !reflect.DeepEqual(*got.Errors, want) {
 		t.Errorf("errors = %v, want %v", got.Errors, want)
 	}
-	if got := store.apps[0].Status; got != domain.StatusApplied {
-		t.Errorf("stored status = %q, want it unchanged", got)
-	}
+}
+
+func TestUpdateApplicationNotFound(t *testing.T) {
+	rec := do(t, &fakeStore{}, http.MethodPatch, "/api/v1/applications/42", `{"status":"interviewing"}`)
+
+	wantProblem(t, rec, http.StatusNotFound, "not_found")
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/am-kenny/amnova/internal/domain"
 	"github.com/am-kenny/amnova/internal/store/sqlc"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // CreateApplication stores a validated application, creating its company
@@ -76,9 +77,10 @@ func (s *Store) ListApplications(ctx context.Context) ([]domain.Application, err
 	return apps, nil
 }
 
-// ChangeApplicationStatus changes application status and returns it.
+// UpdateApplication applies u to an application and returns the stored result.
 // Returns domain.ErrNotFound for an unknown id.
-func (s *Store) ChangeApplicationStatus(ctx context.Context, id int64, status domain.Status, now time.Time) (domain.Application, error) {
+// Returns domain.FieldErrors for invalid fields.
+func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.ApplicationUpdate, now time.Time) (domain.Application, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Application{}, fmt.Errorf("begin transaction: %w", err)
@@ -92,16 +94,29 @@ func (s *Store) ChangeApplicationStatus(ctx context.Context, id int64, status do
 		return domain.Application{}, err
 	}
 
-	app.ChangeStatus(status, now)
+	if err := app.Update(u, now); err != nil {
+		return domain.Application{}, err
+	}
 
-	err = q.UpdateApplicationStatus(ctx, sqlc.UpdateApplicationStatusParams{
+	err = q.UpdateApplication(ctx, sqlc.UpdateApplicationParams{
+		CompanyID: app.Company.ID,
+		Role:      app.Role,
 		Status:    string(app.Status),
 		AppliedAt: nullTime(app.AppliedAt),
 		UpdatedAt: formatTime(now),
 		ID:        app.ID,
 	})
+	if isConstraint(err, sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY) {
+		return domain.Application{}, domain.FieldErrors{"company_id": "unknown company"}
+	}
 	if err != nil {
-		return domain.Application{}, fmt.Errorf("update status: %w", err)
+		return domain.Application{}, fmt.Errorf("update application: %w", err)
+	}
+
+	// Read it back for the name of a new company
+	app, err = getApplication(ctx, q, id)
+	if err != nil {
+		return domain.Application{}, err
 	}
 
 	if err := tx.Commit(); err != nil {

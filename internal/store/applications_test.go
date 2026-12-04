@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -12,6 +13,20 @@ import (
 
 // created is the clock for these tests, given in Berlin time to check the UTC conversion
 var created = time.Date(2026, 11, 25, 10, 0, 0, 0, time.FixedZone("CET", 60*60))
+
+// mustCreateApplication stores a saved application at the company and returns it
+func mustCreateApplication(t *testing.T, s *Store, company string) domain.Application {
+	t.Helper()
+	app, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
+		Company: company,
+		Role:    "DevOps Engineer",
+		Status:  domain.StatusSaved,
+	}, created)
+	if err != nil {
+		t.Fatalf("CreateApplication(%s): %v", company, err)
+	}
+	return app
+}
 
 func TestCreateApplication(t *testing.T) {
 	s := mustMigrate(t)
@@ -90,22 +105,12 @@ func TestCreateAndListApplications(t *testing.T) {
 func TestCreateApplicationKeepsCompanySpelling(t *testing.T) {
 	s := mustMigrate(t)
 
-	var apps [2]domain.Application
-	for i, company := range []string{"Aperture Science", "APERTURE SCIENCE"} {
-		app, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
-			Company: company,
-			Role:    "DevOps Engineer",
-			Status:  domain.StatusSaved,
-		}, created)
-		if err != nil {
-			t.Fatalf("CreateApplication(%s): %v", company, err)
-		}
-		apps[i] = app
-	}
+	first := mustCreateApplication(t, s, "Aperture Science")
+	second := mustCreateApplication(t, s, "APERTURE SCIENCE")
 
 	// The second name matches the first company, which keeps its spelling
-	if apps[1].Company != apps[0].Company {
-		t.Errorf("second application company = %+v, want %+v", apps[1].Company, apps[0].Company)
+	if second.Company != first.Company {
+		t.Errorf("second application company = %+v, want %+v", second.Company, first.Company)
 	}
 }
 
@@ -131,63 +136,65 @@ func TestCreateApplicationIsAtomic(t *testing.T) {
 	}
 }
 
-func TestChangeApplicationStatus(t *testing.T) {
+func TestUpdateApplication(t *testing.T) {
 	s := mustMigrate(t)
+	app := mustCreateApplication(t, s, "Aperture Science")
+	other := mustCreateApplication(t, s, "Black Mesa")
 	applied := created.Add(time.Hour).UTC()
 
-	app, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
-		Company: "Aperture Science",
-		Role:    "DevOps Engineer",
-		Status:  domain.StatusSaved,
-	}, created)
+	got, err := s.UpdateApplication(t.Context(), app.ID, domain.ApplicationUpdate{
+		CompanyID: &other.Company.ID,
+		Role:      new("SRE"),
+		Status:    new(domain.StatusApplied),
+	}, applied)
 	if err != nil {
-		t.Fatalf("CreateApplication: %v", err)
+		t.Fatalf("UpdateApplication: %v", err)
 	}
 
-	// Leaving Saved records the time, later changes keep it, Saved clears it
-	steps := []struct {
-		status        domain.Status
-		now           time.Time
-		wantAppliedAt *time.Time
-	}{
-		{domain.StatusApplied, applied, &applied},
-		{domain.StatusInterviewing, applied.Add(time.Hour), &applied},
-		{domain.StatusSaved, applied.Add(2 * time.Hour), nil},
+	// Every changed column is stored, and the new company's name is read back
+	want := app
+	want.Company = other.Company
+	want.Role = "SRE"
+	want.Status = domain.StatusApplied
+	want.AppliedAt = &applied
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("UpdateApplication =\n%+v\nwant\n%+v", got, want)
 	}
 
-	for _, step := range steps {
-		got, err := s.ChangeApplicationStatus(t.Context(), app.ID, step.status, step.now)
-		if err != nil {
-			t.Fatalf("ChangeApplicationStatus(%s): %v", step.status, err)
-		}
-
-		want := domain.Application{
-			ID:        app.ID,
-			Company:   app.Company,
-			Role:      "DevOps Engineer",
-			Status:    step.status,
-			AppliedAt: step.wantAppliedAt,
-			CreatedAt: created.UTC(),
-		}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("ChangeApplicationStatus(%s) =\n%+v\nwant\n%+v", step.status, got, want)
-		}
-
-		stored, err := s.ListApplications(t.Context())
-		if err != nil {
-			t.Fatalf("ListApplications: %v", err)
-		}
-		if !reflect.DeepEqual(stored, []domain.Application{want}) {
-			t.Errorf("stored after %s =\n%+v\nwant\n%+v", step.status, stored, want)
-		}
+	stored, err := s.ListApplications(t.Context())
+	if err != nil {
+		t.Fatalf("ListApplications: %v", err)
+	}
+	if !reflect.DeepEqual(stored, []domain.Application{other, want}) {
+		t.Errorf("stored =\n%+v\nwant\n%+v", stored, []domain.Application{other, want})
 	}
 }
 
-func TestChangeApplicationStatusNotFound(t *testing.T) {
+func TestUpdateApplicationUnknownCompany(t *testing.T) {
+	s := mustMigrate(t)
+	app := mustCreateApplication(t, s, "Aperture Science")
+
+	_, err := s.UpdateApplication(t.Context(), app.ID, domain.ApplicationUpdate{CompanyID: new(int64(42))}, created)
+
+	got, ok := errors.AsType[domain.FieldErrors](err)
+	if !ok || !maps.Equal(got, domain.FieldErrors{"company_id": "unknown company"}) {
+		t.Fatalf("UpdateApplication error = %v, want company_id: unknown company", err)
+	}
+
+	stored, err := s.ListApplications(t.Context())
+	if err != nil {
+		t.Fatalf("ListApplications: %v", err)
+	}
+	if !reflect.DeepEqual(stored, []domain.Application{app}) {
+		t.Errorf("stored =\n%+v\nwant it unchanged\n%+v", stored, app)
+	}
+}
+
+func TestUpdateApplicationNotFound(t *testing.T) {
 	s := mustMigrate(t)
 
-	_, err := s.ChangeApplicationStatus(t.Context(), 42, domain.StatusApplied, created)
+	_, err := s.UpdateApplication(t.Context(), 42, domain.ApplicationUpdate{Role: new("SRE")}, created)
 	if !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("ChangeApplicationStatus error = %v, want ErrNotFound", err)
+		t.Errorf("UpdateApplication error = %v, want ErrNotFound", err)
 	}
 }

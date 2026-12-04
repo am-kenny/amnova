@@ -207,8 +207,13 @@ components:
           format: date-time
     ApplicationUpdate:
       type: object
-      required: [status]
       properties:
+        company_id:
+          type: integer
+          format: int64
+          description: Moves the application to this company.
+        role:
+          type: string
         status:
           $ref: "#/components/schemas/Status"
     CompanyInput:

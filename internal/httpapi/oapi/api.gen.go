@@ -90,7 +90,10 @@ type ApplicationInputStatus string
 
 // ApplicationUpdate defines model for ApplicationUpdate.
 type ApplicationUpdate struct {
-	Status Status `json:"status"`
+	// CompanyId Moves the application to this company.
+	CompanyId *int64  `json:"company_id,omitempty"`
+	Role      *string `json:"role,omitempty"`
+	Status    *Status `json:"status,omitempty"`
 }
 
 // Company defines model for Company.

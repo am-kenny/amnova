@@ -109,7 +109,13 @@ export interface components {
             created_at: string;
         };
         ApplicationUpdate: {
-            status: components["schemas"]["Status"];
+            /**
+             * Format: int64
+             * @description Moves the application to this company.
+             */
+            company_id?: number;
+            role?: string;
+            status?: components["schemas"]["Status"];
         };
         CompanyInput: {
             /** @description Must be unique, ignoring case. */

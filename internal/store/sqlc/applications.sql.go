@@ -131,21 +131,25 @@ func (q *Queries) ListApplications(ctx context.Context) ([]ListApplicationsRow, 
 	return items, nil
 }
 
-const updateApplicationStatus = `-- name: UpdateApplicationStatus :exec
+const updateApplication = `-- name: UpdateApplication :exec
 UPDATE applications
-SET status = ?, applied_at = ?, updated_at = ?
+SET company_id = ?, role = ?, status = ?, applied_at = ?, updated_at = ?
 WHERE id = ?
 `
 
-type UpdateApplicationStatusParams struct {
+type UpdateApplicationParams struct {
+	CompanyID int64
+	Role      string
 	Status    string
 	AppliedAt sql.NullString
 	UpdatedAt string
 	ID        int64
 }
 
-func (q *Queries) UpdateApplicationStatus(ctx context.Context, arg UpdateApplicationStatusParams) error {
-	_, err := q.db.ExecContext(ctx, updateApplicationStatus,
+func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationParams) error {
+	_, err := q.db.ExecContext(ctx, updateApplication,
+		arg.CompanyID,
+		arg.Role,
 		arg.Status,
 		arg.AppliedAt,
 		arg.UpdatedAt,
