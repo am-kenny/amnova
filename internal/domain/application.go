@@ -67,6 +67,44 @@ type Application struct {
 	CreatedAt time.Time
 }
 
+// ApplicationUpdate holds the fields to change. A nil field stays as it is.
+type ApplicationUpdate struct {
+	CompanyID *int64
+	Role      *string
+	Status    *Status
+}
+
+// Update applies u to the application.
+// It returns FieldErrors listing every problem and then leaves a unchanged.
+func (a *Application) Update(u ApplicationUpdate, now time.Time) error {
+	errs := FieldErrors{}
+	next := *a
+
+	if u.CompanyID != nil && *u.CompanyID != a.Company.ID {
+		next.Company = CompanyRef{ID: *u.CompanyID}
+	}
+	if u.Role != nil {
+		next.Role = strings.TrimSpace(*u.Role)
+		if next.Role == "" {
+			errs["role"] = "required"
+		}
+	}
+	if u.Status != nil {
+		if _, err := ParseStatus(string(*u.Status)); err != nil {
+			errs["status"] = "must be a valid status"
+		} else {
+			next.ChangeStatus(*u.Status, now)
+		}
+	}
+
+	if len(errs) > 0 {
+		return errs
+	}
+
+	*a = next
+	return nil
+}
+
 // ChangeStatus changes application status and records AppliedAt, if not set.
 // Resets AppliedAt if changed to StatusSaved.
 func (a *Application) ChangeStatus(status Status, now time.Time) {
