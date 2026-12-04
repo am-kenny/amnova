@@ -102,6 +102,86 @@ func TestValidateApplicationErrors(t *testing.T) {
 	}
 }
 
+func TestApplicationUpdate(t *testing.T) {
+	recorded := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	aperture := domain.CompanyRef{ID: 1, Name: "Aperture Science"}
+	original := domain.Application{ID: 1, Company: aperture, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &recorded}
+
+	tests := []struct {
+		name   string
+		update domain.ApplicationUpdate
+		want   domain.Application
+	}{
+		{"nothing set", domain.ApplicationUpdate{}, original},
+		{
+			name:   "same company keeps its name",
+			update: domain.ApplicationUpdate{CompanyID: new(int64(1))},
+			want:   original,
+		},
+		{
+			name:   "new company and trimmed role",
+			update: domain.ApplicationUpdate{CompanyID: new(int64(2)), Role: new("\tSRE\n")},
+			want:   domain.Application{ID: 1, Company: domain.CompanyRef{ID: 2}, Role: "SRE", Status: domain.StatusApplied, AppliedAt: &recorded},
+		},
+		{
+			name:   "status follows the status rules",
+			update: domain.ApplicationUpdate{Status: new(domain.StatusSaved)},
+			want:   domain.Application{ID: 1, Company: aperture, Role: "DevOps Engineer", Status: domain.StatusSaved},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := original
+			if err := app.Update(tt.update, now); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+			if !reflect.DeepEqual(app, tt.want) {
+				t.Errorf("after Update = %+v, want %+v", app, tt.want)
+			}
+		})
+	}
+}
+
+func TestApplicationUpdateErrors(t *testing.T) {
+	tests := []struct {
+		name   string
+		update domain.ApplicationUpdate
+		want   domain.FieldErrors
+	}{
+		{
+			name:   "blank role",
+			update: domain.ApplicationUpdate{Role: new("  ")},
+			want:   domain.FieldErrors{"role": "required"},
+		},
+		{
+			name:   "unknown status",
+			update: domain.ApplicationUpdate{Status: new(domain.Status("unknown"))},
+			want:   domain.FieldErrors{"status": "must be a valid status"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := domain.Application{ID: 1, Company: domain.CompanyRef{ID: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusApplied}
+			before := app
+
+			err := app.Update(tt.update, now)
+
+			got, ok := errors.AsType[domain.FieldErrors](err)
+			if !ok {
+				t.Fatalf("Update error = %v, want FieldErrors", err)
+			}
+			if !maps.Equal(got, tt.want) {
+				t.Errorf("Update errors = %v, want %v", got, tt.want)
+			}
+			if !reflect.DeepEqual(app, before) {
+				t.Errorf("application changed to %+v, want it unchanged", app)
+			}
+		})
+	}
+}
+
 func TestApplicationChangeStatus(t *testing.T) {
 	recorded := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 

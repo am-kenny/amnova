@@ -1,6 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
+import ApplicationEditForm from './ApplicationEditForm.tsx'
+import { useUpdateApplication } from './useUpdateApplication.ts'
 
 type Application = components['schemas']['Application']
 type Status = components['schemas']['Status']
@@ -18,33 +21,17 @@ const statusLabels: Record<Status, string> = {
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
 function StatusSelect({ application }: { application: Application }) {
-  const queryClient = useQueryClient()
-  const mutation = useMutation({
-    mutationFn: async (next: Status) => {
-      const { data, error } = await api.PATCH('/applications/{id}', {
-        params: { path: { id: application.id } },
-        body: { status: next },
-      })
-      if (error) throw new ProblemError(error)
-      return data
-    },
-    // Put the updated application into the cached list, no refetch needed
-    onSuccess: (updated) => {
-      queryClient.setQueryData<Application[]>(['applications'], (apps) =>
-        apps?.map((app) => (app.id === updated.id ? updated : app)),
-      )
-    },
-  })
+  const mutation = useUpdateApplication(application.id)
 
   // Show the picked status while the request runs
-  const selected = mutation.isPending ? mutation.variables : application.status
+  const selected = mutation.isPending ? mutation.variables.status : application.status
 
   function handleChange(next: Status) {
     const clearsDate = next === 'saved' && application.applied_at != null
     if (clearsDate && !window.confirm('Move back to Saved? This clears the applied date.')) {
       return
     }
-    mutation.mutate(next)
+    mutation.mutate({ status: next })
   }
 
   return (
@@ -68,6 +55,7 @@ function StatusSelect({ application }: { application: Application }) {
 }
 
 function ApplicationList() {
+  const [editingId, setEditingId] = useState<number>()
   const { data, isPending, error } = useQuery({
     queryKey: ['applications'],
     queryFn: async () => {
@@ -89,19 +77,33 @@ function ApplicationList() {
           <th className="py-2 font-medium">Role</th>
           <th className="py-2 font-medium">Status</th>
           <th className="py-2 font-medium">Applied</th>
+          <th className="py-2" />
         </tr>
       </thead>
       <tbody>
-        {data.map((app) => (
-          <tr key={app.id} className="border-b last:border-0">
-            <td className="py-2">{app.company}</td>
-            <td className="py-2">{app.role}</td>
-            <td className="py-2">
-              <StatusSelect application={app} />
-            </td>
-            <td className="py-2">{app.applied_at ? dateFormat.format(new Date(app.applied_at)) : '-'}</td>
-          </tr>
-        ))}
+        {data.map((app) =>
+          app.id === editingId ? (
+            <tr key={app.id} className="border-b last:border-0">
+              <td colSpan={5}>
+                <ApplicationEditForm application={app} onDone={() => setEditingId(undefined)} />
+              </td>
+            </tr>
+          ) : (
+            <tr key={app.id} className="border-b last:border-0">
+              <td className="py-2">{app.company.name}</td>
+              <td className="py-2">{app.role}</td>
+              <td className="py-2">
+                <StatusSelect application={app} />
+              </td>
+              <td className="py-2">{app.applied_at ? dateFormat.format(new Date(app.applied_at)) : '-'}</td>
+              <td className="py-2 text-right">
+                <button type="button" onClick={() => setEditingId(app.id)} className="text-sm underline">
+                  Edit
+                </button>
+              </td>
+            </tr>
+          ),
+        )}
       </tbody>
     </table>
   )

@@ -7,16 +7,18 @@ import (
 	"fmt"
 	"time"
 
+	sqlite3 "modernc.org/sqlite/lib"
+
 	"github.com/am-kenny/amnova/internal/domain"
 	"github.com/am-kenny/amnova/internal/store/sqlc"
 )
 
 // CreateApplication stores a validated application, creating its company
-// if needed. Returns a new application id.
-func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (int64, error) {
+// if needed. Returns the stored application.
+func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("begin transaction: %w", err)
+		return domain.Application{}, fmt.Errorf("begin transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -29,10 +31,10 @@ func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInpu
 		UpdatedAt: stamp,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("upsert company: %w", err)
+		return domain.Application{}, fmt.Errorf("upsert company: %w", err)
 	}
 
-	app, err := q.InsertApplication(ctx, sqlc.InsertApplicationParams{
+	r, err := q.InsertApplication(ctx, sqlc.InsertApplicationParams{
 		CompanyID: companyID,
 		Role:      in.Role,
 		Status:    string(in.Status),
@@ -41,14 +43,20 @@ func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInpu
 		UpdatedAt: stamp,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("insert application: %w", err)
+		return domain.Application{}, fmt.Errorf("insert application: %w", err)
+	}
+
+	// Read it back, since an existing company keeps its stored spelling
+	app, err := getApplication(ctx, q, r.ID)
+	if err != nil {
+		return domain.Application{}, err
 	}
 
 	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit: %w", err)
+		return domain.Application{}, fmt.Errorf("commit: %w", err)
 	}
 
-	return app.ID, nil
+	return app, nil
 }
 
 // ListApplications returns all applications, newest first.
@@ -60,7 +68,7 @@ func (s *Store) ListApplications(ctx context.Context) ([]domain.Application, err
 
 	apps := make([]domain.Application, 0, len(rows))
 	for _, r := range rows {
-		app, err := toApplication(r.ID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
+		app, err := toApplication(r.ID, r.CompanyID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
 		if err != nil {
 			return nil, err
 		}
@@ -70,9 +78,10 @@ func (s *Store) ListApplications(ctx context.Context) ([]domain.Application, err
 	return apps, nil
 }
 
-// ChangeApplicationStatus changes application status and returns it.
+// UpdateApplication applies u to an application and returns the stored result.
 // Returns domain.ErrNotFound for an unknown id.
-func (s *Store) ChangeApplicationStatus(ctx context.Context, id int64, status domain.Status, now time.Time) (domain.Application, error) {
+// Returns domain.FieldErrors for invalid fields.
+func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.ApplicationUpdate, now time.Time) (domain.Application, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Application{}, fmt.Errorf("begin transaction: %w", err)
@@ -81,29 +90,34 @@ func (s *Store) ChangeApplicationStatus(ctx context.Context, id int64, status do
 
 	q := sqlc.New(tx)
 
-	r, err := q.GetApplication(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Application{}, domain.ErrNotFound
-	}
-	if err != nil {
-		return domain.Application{}, fmt.Errorf("get application: %w", err)
-	}
-
-	app, err := toApplication(r.ID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
+	app, err := getApplication(ctx, q, id)
 	if err != nil {
 		return domain.Application{}, err
 	}
 
-	app.ChangeStatus(status, now)
+	if err := app.Update(u, now); err != nil {
+		return domain.Application{}, err
+	}
 
-	err = q.UpdateApplicationStatus(ctx, sqlc.UpdateApplicationStatusParams{
+	err = q.UpdateApplication(ctx, sqlc.UpdateApplicationParams{
+		CompanyID: app.Company.ID,
+		Role:      app.Role,
 		Status:    string(app.Status),
 		AppliedAt: nullTime(app.AppliedAt),
 		UpdatedAt: formatTime(now),
 		ID:        app.ID,
 	})
+	if isConstraint(err, sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY) {
+		return domain.Application{}, domain.FieldErrors{"company_id": "unknown company"}
+	}
 	if err != nil {
-		return domain.Application{}, fmt.Errorf("update status: %w", err)
+		return domain.Application{}, fmt.Errorf("update application: %w", err)
+	}
+
+	// Read it back for the name of a new company
+	app, err = getApplication(ctx, q, id)
+	if err != nil {
+		return domain.Application{}, err
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -113,8 +127,22 @@ func (s *Store) ChangeApplicationStatus(ctx context.Context, id int64, status do
 	return app, nil
 }
 
+// getApplication reads one application.
+// Returns domain.ErrNotFound for an unknown id.
+func getApplication(ctx context.Context, q *sqlc.Queries, id int64) (domain.Application, error) {
+	r, err := q.GetApplication(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Application{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Application{}, fmt.Errorf("get application: %w", err)
+	}
+
+	return toApplication(r.ID, r.CompanyID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
+}
+
 // toApplication builds a domain application from stored columns.
-func toApplication(id int64, company, role, status string, appliedAt sql.NullString, createdAt string) (domain.Application, error) {
+func toApplication(id, companyID int64, company, role, status string, appliedAt sql.NullString, createdAt string) (domain.Application, error) {
 	created, err := parseTime(createdAt)
 	if err != nil {
 		return domain.Application{}, fmt.Errorf("application %d created at: %w", id, err)
@@ -127,7 +155,7 @@ func toApplication(id int64, company, role, status string, appliedAt sql.NullStr
 
 	return domain.Application{
 		ID:        id,
-		Company:   company,
+		Company:   domain.CompanyRef{ID: companyID, Name: company},
 		Role:      role,
 		Status:    domain.Status(status),
 		AppliedAt: applied,

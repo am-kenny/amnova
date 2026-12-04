@@ -100,7 +100,7 @@ export interface components {
         Application: {
             /** Format: int64 */
             id: number;
-            company: string;
+            company: components["schemas"]["CompanyRef"];
             role: string;
             status: components["schemas"]["Status"];
             /** Format: date-time */
@@ -109,7 +109,13 @@ export interface components {
             created_at: string;
         };
         ApplicationUpdate: {
-            status: components["schemas"]["Status"];
+            /**
+             * Format: int64
+             * @description Moves the application to this company.
+             */
+            company_id?: number;
+            role?: string;
+            status?: components["schemas"]["Status"];
         };
         CompanyInput: {
             /** @description Must be unique, ignoring case. */
@@ -125,6 +131,11 @@ export interface components {
         CompanyUpdate: {
             /** @description Must be unique, ignoring case. */
             name?: string;
+        };
+        CompanyRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         /** @description An error in the RFC 9457 problem details format. */
         Problem: {

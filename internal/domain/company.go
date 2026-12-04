@@ -71,3 +71,9 @@ func (c *Company) Update(u CompanyUpdate) error {
 	*c = next
 	return nil
 }
+
+// CompanyRef points to a company and carries its name for display.
+type CompanyRef struct {
+	ID   int64
+	Name string
+}
