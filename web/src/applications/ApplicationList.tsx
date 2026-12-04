@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
+import ApplicationEditForm from './ApplicationEditForm.tsx'
 import { useUpdateApplication } from './useUpdateApplication.ts'
 
 type Application = components['schemas']['Application']
@@ -53,6 +55,7 @@ function StatusSelect({ application }: { application: Application }) {
 }
 
 function ApplicationList() {
+  const [editingId, setEditingId] = useState<number>()
   const { data, isPending, error } = useQuery({
     queryKey: ['applications'],
     queryFn: async () => {
@@ -74,19 +77,33 @@ function ApplicationList() {
           <th className="py-2 font-medium">Role</th>
           <th className="py-2 font-medium">Status</th>
           <th className="py-2 font-medium">Applied</th>
+          <th className="py-2" />
         </tr>
       </thead>
       <tbody>
-        {data.map((app) => (
-          <tr key={app.id} className="border-b last:border-0">
-            <td className="py-2">{app.company.name}</td>
-            <td className="py-2">{app.role}</td>
-            <td className="py-2">
-              <StatusSelect application={app} />
-            </td>
-            <td className="py-2">{app.applied_at ? dateFormat.format(new Date(app.applied_at)) : '-'}</td>
-          </tr>
-        ))}
+        {data.map((app) =>
+          app.id === editingId ? (
+            <tr key={app.id} className="border-b last:border-0">
+              <td colSpan={5}>
+                <ApplicationEditForm application={app} onDone={() => setEditingId(undefined)} />
+              </td>
+            </tr>
+          ) : (
+            <tr key={app.id} className="border-b last:border-0">
+              <td className="py-2">{app.company.name}</td>
+              <td className="py-2">{app.role}</td>
+              <td className="py-2">
+                <StatusSelect application={app} />
+              </td>
+              <td className="py-2">{app.applied_at ? dateFormat.format(new Date(app.applied_at)) : '-'}</td>
+              <td className="py-2 text-right">
+                <button type="button" onClick={() => setEditingId(app.id)} className="text-sm underline">
+                  Edit
+                </button>
+              </td>
+            </tr>
+          ),
+        )}
       </tbody>
     </table>
   )
