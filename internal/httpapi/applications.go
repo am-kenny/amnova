@@ -36,11 +36,16 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 	now := a.now().UTC().Truncate(time.Second)
 
 	in, err := domain.ApplicationInput{
-		Company:   req.Body.Company,
+		CompanyID: req.Body.CompanyId,
 		Role:      req.Body.Role,
 		Status:    domain.Status(req.Body.Status),
 		AppliedAt: req.Body.AppliedAt,
 	}.Validate(now)
+
+	var app domain.Application
+	if err == nil {
+		app, err = a.store.CreateApplication(ctx, in, now)
+	}
 
 	if fieldErrs, ok := errors.AsType[domain.FieldErrors](err); ok {
 		return oapi.CreateApplication422ApplicationProblemPlusJSONResponse{
@@ -49,8 +54,6 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 			Errors: new(map[string]string(fieldErrs)),
 		}, nil
 	}
-
-	app, err := a.store.CreateApplication(ctx, in, now)
 	if err != nil {
 		return nil, fmt.Errorf("create application: %w", err)
 	}

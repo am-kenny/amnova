@@ -172,10 +172,11 @@ components:
       enum: [saved, applied, interviewing, offer, accepted, rejected, no_response]
     ApplicationInput:
       type: object
-      required: [company, role, status]
+      required: [company_id, role, status]
       properties:
-        company:
-          type: string
+        company_id:
+          type: integer
+          format: int64
         role:
           type: string
         status:

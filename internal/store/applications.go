@@ -13,50 +13,29 @@ import (
 	"github.com/am-kenny/amnova/internal/store/sqlc"
 )
 
-// CreateApplication stores a validated application, creating its company
-// if needed. Returns the stored application.
+// CreateApplication stores a validated application and returns it.
+// Returns domain.FieldErrors for a company that does not exist.
 func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Application{}, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	q := sqlc.New(tx)
+	q := sqlc.New(s.db)
 	stamp := formatTime(now)
 
-	companyID, err := q.UpsertCompany(ctx, sqlc.UpsertCompanyParams{
-		Name:      in.Company,
-		CreatedAt: stamp,
-		UpdatedAt: stamp,
-	})
-	if err != nil {
-		return domain.Application{}, fmt.Errorf("upsert company: %w", err)
-	}
-
 	r, err := q.InsertApplication(ctx, sqlc.InsertApplicationParams{
-		CompanyID: companyID,
+		CompanyID: in.CompanyID,
 		Role:      in.Role,
 		Status:    string(in.Status),
 		AppliedAt: nullTime(in.AppliedAt),
 		CreatedAt: stamp,
 		UpdatedAt: stamp,
 	})
+	if isConstraint(err, sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY) {
+		return domain.Application{}, domain.FieldErrors{"company_id": "unknown company"}
+	}
 	if err != nil {
 		return domain.Application{}, fmt.Errorf("insert application: %w", err)
 	}
 
-	// Read it back, since an existing company keeps its stored spelling
-	app, err := getApplication(ctx, q, r.ID)
-	if err != nil {
-		return domain.Application{}, err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return domain.Application{}, fmt.Errorf("commit: %w", err)
-	}
-
-	return app, nil
+	// Read it back for the company name
+	return getApplication(ctx, q, r.ID)
 }
 
 // ListApplications returns all applications, newest first.

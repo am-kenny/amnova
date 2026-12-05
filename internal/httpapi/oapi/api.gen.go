@@ -80,7 +80,7 @@ type Application struct {
 type ApplicationInput struct {
 	// AppliedAt Defaults to now when the status is applied. Must be empty when the status is saved.
 	AppliedAt *time.Time             `json:"applied_at,omitempty"`
-	Company   string                 `json:"company"`
+	CompanyId int64                  `json:"company_id"`
 	Role      string                 `json:"role"`
 	Status    ApplicationInputStatus `json:"status"`
 }

@@ -14,10 +14,16 @@ import (
 )
 
 func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error) {
+	// The company must exist
+	c := slices.IndexFunc(s.companies, func(c domain.Company) bool { return c.ID == in.CompanyID })
+	if c < 0 {
+		return domain.Application{}, domain.FieldErrors{"company_id": "unknown company"}
+	}
+
 	s.created = append(s.created, in)
 	return domain.Application{
 		ID:        int64(len(s.created)),
-		Company:   domain.CompanyRef{ID: 1, Name: in.Company},
+		Company:   domain.CompanyRef{ID: in.CompanyID, Name: s.companies[c].Name},
 		Role:      in.Role,
 		Status:    in.Status,
 		AppliedAt: in.AppliedAt,
@@ -52,10 +58,10 @@ func (s *fakeStore) UpdateApplication(_ context.Context, id int64, u domain.Appl
 }
 
 func TestCreateApplication(t *testing.T) {
-	store := &fakeStore{}
+	store := &fakeStore{companies: []domain.Company{{ID: 1, Name: "Aperture Science"}}}
 
 	rec := do(t, store, http.MethodPost, "/api/v1/applications",
-		`{"company":" Aperture Science ","role":"DevOps Engineer","status":"applied"}`)
+		`{"company_id":1,"role":" DevOps Engineer ","status":"applied"}`)
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusCreated, rec.Body)
@@ -86,7 +92,22 @@ func TestCreateApplicationInvalid(t *testing.T) {
 	rec := do(t, store, http.MethodPost, "/api/v1/applications", `{"company":"","role":"  ","status":"offer"}`)
 
 	got := wantProblem(t, rec, http.StatusUnprocessableEntity, "validation_failed")
-	want := map[string]string{"company": "required", "role": "required", "status": "must be saved or applied"}
+	want := map[string]string{"company_id": "required", "role": "required", "status": "must be saved or applied"}
+	if got.Errors == nil || !reflect.DeepEqual(*got.Errors, want) {
+		t.Errorf("errors = %v, want %v", got.Errors, want)
+	}
+	if len(store.created) != 0 {
+		t.Errorf("stored %d applications, want 0", len(store.created))
+	}
+}
+
+func TestCreateApplicationUnknownCompany(t *testing.T) {
+	store := &fakeStore{}
+
+	rec := do(t, store, http.MethodPost, "/api/v1/applications", `{"company_id":42,"role":"DevOps Engineer","status":"saved"}`)
+
+	got := wantProblem(t, rec, http.StatusUnprocessableEntity, "validation_failed")
+	want := map[string]string{"company_id": "unknown company"}
 	if got.Errors == nil || !reflect.DeepEqual(*got.Errors, want) {
 		t.Errorf("errors = %v, want %v", got.Errors, want)
 	}

@@ -7,7 +7,7 @@ import (
 
 // ApplicationInput is the data entered for a new application.
 type ApplicationInput struct {
-	Company   string
+	CompanyID int64
 	Role      string
 	Status    Status
 	AppliedAt *time.Time
@@ -20,13 +20,13 @@ func (in ApplicationInput) Validate(now time.Time) (ApplicationInput, error) {
 	errs := FieldErrors{}
 
 	out := ApplicationInput{
-		Company: strings.TrimSpace(in.Company),
-		Role:    strings.TrimSpace(in.Role),
-		Status:  in.Status,
+		CompanyID: in.CompanyID,
+		Role:      strings.TrimSpace(in.Role),
+		Status:    in.Status,
 	}
 
-	if out.Company == "" {
-		errs["company"] = "required"
+	if out.CompanyID == 0 {
+		errs["company_id"] = "required"
 	}
 	if out.Role == "" {
 		errs["role"] = "required"
