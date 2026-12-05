@@ -25,13 +25,13 @@ function companyOptions(companies: Company[], text: string): Option[] {
 }
 
 // CompanyField finds a company while typing or adds a new one, and submits
-// the picked company's id as company_id.
-function CompanyField({ company, error }: { company: CompanyRef; error?: string }) {
+// the picked company's id as company_id, empty until one is picked.
+function CompanyField({ company, error }: { company?: CompanyRef; error?: string }) {
   const id = useId()
   const queryClient = useQueryClient()
   const companies = useCompanies()
   const [picked, setPicked] = useState(company)
-  const [text, setText] = useState(company.name)
+  const [text, setText] = useState(company?.name ?? '')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
 
@@ -76,7 +76,7 @@ function CompanyField({ company, error }: { company: CompanyRef; error?: string 
   // Opening starts at the picked company, so the list shows where you are
   function openList() {
     if (open) return
-    const pickedIndex = options.findIndex((o) => 'company' in o && o.company.id === picked.id)
+    const pickedIndex = options.findIndex((o) => 'company' in o && o.company.id === picked?.id)
     setOpen(true)
     setActive(Math.max(0, pickedIndex))
   }
@@ -111,7 +111,7 @@ function CompanyField({ company, error }: { company: CompanyRef; error?: string 
   // Leaving the field without picking shows the picked company again
   function handleBlur() {
     setOpen(false)
-    setText(picked.name)
+    setText(picked?.name ?? '')
   }
 
   return (
@@ -140,7 +140,7 @@ function CompanyField({ company, error }: { company: CompanyRef; error?: string 
           onKeyDown={handleKeyDown}
           className="w-full rounded border px-2 py-1"
         />
-        <input type="hidden" name="company_id" value={picked.id} />
+        <input type="hidden" name="company_id" value={picked?.id ?? ''} />
         {open && options.length > 0 && (
           <ul
             id={`${id}-list`}
@@ -158,7 +158,7 @@ function CompanyField({ company, error }: { company: CompanyRef; error?: string 
                 onClick={() => choose(option)}
                 onMouseEnter={() => setActive(i)}
                 className={`cursor-pointer px-2 py-1 ${i === activeIndex ? 'bg-gray-100' : ''} ${
-                  'company' in option && option.company.id === picked.id ? 'font-semibold' : ''
+                  'company' in option && option.company.id === picked?.id ? 'font-semibold' : ''
                 }`}
               >
                 {'company' in option ? option.company.name : `Add new company "${option.newName}"`}

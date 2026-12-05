@@ -28,7 +28,7 @@ func TestValidateApplication(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tt.in.Company = "  Aperture Science "
+			tt.in.CompanyID = 1
 			tt.in.Role = "\tDevOps Engineer\n"
 
 			got, err := tt.in.Validate(now)
@@ -36,8 +36,11 @@ func TestValidateApplication(t *testing.T) {
 				t.Fatalf("Validate: %v", err)
 			}
 
-			if got.Company != "Aperture Science" || got.Role != "DevOps Engineer" {
-				t.Errorf("company, role = %q, %q, want them trimmed", got.Company, got.Role)
+			if got.CompanyID != 1 {
+				t.Errorf("company id = %d, want 1", got.CompanyID)
+			}
+			if got.Role != "DevOps Engineer" {
+				t.Errorf("role = %q, want it trimmed", got.Role)
 			}
 
 			var appliedAt string
@@ -63,26 +66,26 @@ func TestValidateApplicationErrors(t *testing.T) {
 		{
 			name: "everything missing",
 			in:   domain.ApplicationInput{},
-			want: domain.FieldErrors{"company": "required", "role": "required", "status": "must be saved or applied"},
+			want: domain.FieldErrors{"company_id": "required", "role": "required", "status": "must be saved or applied"},
 		},
 		{
-			name: "blank names",
-			in:   domain.ApplicationInput{Company: "  ", Role: "\t", Status: domain.StatusSaved},
-			want: domain.FieldErrors{"company": "required", "role": "required"},
+			name: "blank role",
+			in:   domain.ApplicationInput{CompanyID: 1, Role: "\t", Status: domain.StatusSaved},
+			want: domain.FieldErrors{"role": "required"},
 		},
 		{
 			name: "status a new application cannot start with",
-			in:   domain.ApplicationInput{Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusOffer},
+			in:   domain.ApplicationInput{CompanyID: 1, Role: "DevOps Engineer", Status: domain.StatusOffer},
 			want: domain.FieldErrors{"status": "must be saved or applied"},
 		},
 		{
 			name: "applied in the future",
-			in:   domain.ApplicationInput{Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &tomorrow},
+			in:   domain.ApplicationInput{CompanyID: 1, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &tomorrow},
 			want: domain.FieldErrors{"applied_at": "cannot be in the future"},
 		},
 		{
 			name: "saved with an applied date",
-			in:   domain.ApplicationInput{Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusSaved, AppliedAt: &yesterday},
+			in:   domain.ApplicationInput{CompanyID: 1, Role: "DevOps Engineer", Status: domain.StatusSaved, AppliedAt: &yesterday},
 			want: domain.FieldErrors{"applied_at": "must be empty for a saved application"},
 		},
 	}

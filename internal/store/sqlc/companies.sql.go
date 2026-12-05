@@ -112,24 +112,3 @@ func (q *Queries) UpdateCompany(ctx context.Context, arg UpdateCompanyParams) er
 	_, err := q.db.ExecContext(ctx, updateCompany, arg.Name, arg.UpdatedAt, arg.ID)
 	return err
 }
-
-const upsertCompany = `-- name: UpsertCompany :one
-INSERT INTO companies (name, created_at, updated_at)
-VALUES (?, ?, ?)
-ON CONFLICT (name) DO UPDATE SET name = name
-RETURNING id
-`
-
-type UpsertCompanyParams struct {
-	Name      string
-	CreatedAt string
-	UpdatedAt string
-}
-
-// Returns the id of the company with this name, creating it if needed.
-func (q *Queries) UpsertCompany(ctx context.Context, arg UpsertCompanyParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, upsertCompany, arg.Name, arg.CreatedAt, arg.UpdatedAt)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}

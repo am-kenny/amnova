@@ -225,9 +225,9 @@ func TestDeleteCompanyInUse(t *testing.T) {
 	id := mustCreateCompany(t, s, "Aperture Science", created)
 
 	_, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
-		Company: "Aperture Science",
-		Role:    "DevOps Engineer",
-		Status:  domain.StatusSaved,
+		CompanyID: id,
+		Role:      "DevOps Engineer",
+		Status:    domain.StatusSaved,
 	}, created)
 	if err != nil {
 		t.Fatalf("CreateApplication: %v", err)

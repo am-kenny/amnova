@@ -14,13 +14,13 @@ import (
 // created is the clock for these tests, given in Berlin time to check the UTC conversion
 var created = time.Date(2026, 11, 25, 10, 0, 0, 0, time.FixedZone("CET", 60*60))
 
-// mustCreateApplication stores a saved application at the company and returns it
+// mustCreateApplication stores a saved application at a new company and returns it
 func mustCreateApplication(t *testing.T, s *Store, company string) domain.Application {
 	t.Helper()
 	app, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
-		Company: company,
-		Role:    "DevOps Engineer",
-		Status:  domain.StatusSaved,
+		CompanyID: mustCreateCompany(t, s, company, created),
+		Role:      "DevOps Engineer",
+		Status:    domain.StatusSaved,
 	}, created)
 	if err != nil {
 		t.Fatalf("CreateApplication(%s): %v", company, err)
@@ -33,7 +33,7 @@ func TestCreateApplication(t *testing.T) {
 	appliedAt := created.Add(-time.Hour)
 
 	app, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
-		Company:   "Aperture Science",
+		CompanyID: mustCreateCompany(t, s, "Aperture Science", created),
 		Role:      "DevOps Engineer",
 		Status:    domain.StatusApplied,
 		AppliedAt: &appliedAt,
@@ -64,9 +64,12 @@ func TestCreateAndListApplications(t *testing.T) {
 	s := mustMigrate(t)
 	later := created.Add(time.Hour).UTC()
 
+	aperture := mustCreateCompany(t, s, "Aperture Science", created)
+	blackMesa := mustCreateCompany(t, s, "Black Mesa", created)
+
 	inputs := []domain.ApplicationInput{
-		{Company: "Aperture Science", Role: "DevOps Engineer", Status: domain.StatusSaved},
-		{Company: "Black Mesa", Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later},
+		{CompanyID: aperture, Role: "DevOps Engineer", Status: domain.StatusSaved},
+		{CompanyID: blackMesa, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later},
 	}
 	clocks := []time.Time{created, later}
 
@@ -74,15 +77,15 @@ func TestCreateAndListApplications(t *testing.T) {
 	for i, in := range inputs {
 		app, err := s.CreateApplication(t.Context(), in, clocks[i])
 		if err != nil {
-			t.Fatalf("CreateApplication(%s): %v", in.Company, err)
+			t.Fatalf("CreateApplication(%d): %v", in.CompanyID, err)
 		}
 		apps[i] = app
 	}
 
 	// Times come back in UTC
 	want := []domain.Application{
-		{ID: apps[0].ID, Company: domain.CompanyRef{ID: apps[0].Company.ID, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: created.UTC()},
-		{ID: apps[1].ID, Company: domain.CompanyRef{ID: apps[1].Company.ID, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, CreatedAt: later},
+		{ID: apps[0].ID, Company: domain.CompanyRef{ID: aperture, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: created.UTC()},
+		{ID: apps[1].ID, Company: domain.CompanyRef{ID: blackMesa, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, CreatedAt: later},
 	}
 	if !reflect.DeepEqual(apps, want) {
 		t.Errorf("CreateApplication returned\n%+v\nwant\n%+v", apps, want)
@@ -97,42 +100,23 @@ func TestCreateAndListApplications(t *testing.T) {
 	if !reflect.DeepEqual(got, []domain.Application{want[1], want[0]}) {
 		t.Errorf("ListApplications =\n%+v\nwant\n%+v", got, []domain.Application{want[1], want[0]})
 	}
-	if apps[0].Company.ID == apps[1].Company.ID {
-		t.Errorf("both applications have company %d, want two companies", apps[0].Company.ID)
-	}
 }
 
-func TestCreateApplicationKeepsCompanySpelling(t *testing.T) {
+func TestCreateApplicationUnknownCompany(t *testing.T) {
 	s := mustMigrate(t)
 
-	first := mustCreateApplication(t, s, "Aperture Science")
-	second := mustCreateApplication(t, s, "APERTURE SCIENCE")
-
-	// The second name matches the first company, which keeps its spelling
-	if second.Company != first.Company {
-		t.Errorf("second application company = %+v, want %+v", second.Company, first.Company)
-	}
-}
-
-func TestCreateApplicationIsAtomic(t *testing.T) {
-	s := mustMigrate(t)
-
-	// An unknown status passes the company upsert but fails the insert
 	_, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
-		Company: "Black Mesa",
-		Role:    "DevOps Engineer",
-		Status:  "unknown_status",
+		CompanyID: 42,
+		Role:      "DevOps Engineer",
+		Status:    domain.StatusSaved,
 	}, created)
-	if err == nil {
-		t.Fatal("CreateApplication: want an error, got nil")
-	}
 
-	var n int
-	if err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM companies").Scan(&n); err != nil {
-		t.Fatalf("count companies: %v", err)
+	got, ok := errors.AsType[domain.FieldErrors](err)
+	if !ok {
+		t.Fatalf("CreateApplication error = %v, want FieldErrors", err)
 	}
-	if n != 0 {
-		t.Errorf("companies = %d, want 0: the failed insert must roll back the company", n)
+	if want := (domain.FieldErrors{"company_id": "unknown company"}); !maps.Equal(got, want) {
+		t.Errorf("CreateApplication errors = %v, want %v", got, want)
 	}
 }
 

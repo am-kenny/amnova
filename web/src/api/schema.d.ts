@@ -87,7 +87,8 @@ export interface components {
         /** @enum {string} */
         Status: "saved" | "applied" | "interviewing" | "offer" | "accepted" | "rejected" | "no_response";
         ApplicationInput: {
-            company: string;
+            /** Format: int64 */
+            company_id: number;
             role: string;
             /** @enum {string} */
             status: "saved" | "applied";
