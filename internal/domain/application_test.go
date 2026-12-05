@@ -39,8 +39,8 @@ func TestValidateApplication(t *testing.T) {
 			if got.CompanyID != 1 {
 				t.Errorf("company id = %d, want 1", got.CompanyID)
 			}
-			if got.CompanyID != 1 || got.Role != "DevOps Engineer" {
-				t.Errorf("company role = %q, want the trimmed role", got.Role)
+			if got.Role != "DevOps Engineer" {
+				t.Errorf("role = %q, want it trimmed", got.Role)
 			}
 
 			var appliedAt string
