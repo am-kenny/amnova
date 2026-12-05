@@ -89,7 +89,7 @@ func TestCreateApplication(t *testing.T) {
 func TestCreateApplicationInvalid(t *testing.T) {
 	store := &fakeStore{}
 
-	rec := do(t, store, http.MethodPost, "/api/v1/applications", `{"company":"","role":"  ","status":"offer"}`)
+	rec := do(t, store, http.MethodPost, "/api/v1/applications", `{"company_id":0,"role":"  ","status":"offer"}`)
 
 	got := wantProblem(t, rec, http.StatusUnprocessableEntity, "validation_failed")
 	want := map[string]string{"company_id": "required", "role": "required", "status": "must be saved or applied"}
