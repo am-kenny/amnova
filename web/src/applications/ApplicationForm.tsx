@@ -1,11 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
+import CompanyField from './CompanyField.tsx'
 
 type ApplicationInput = components['schemas']['ApplicationInput']
 
 function ApplicationForm() {
+  const [formKey, setFormKey] = useState(0)
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: async (input: ApplicationInput) => {
@@ -18,27 +21,22 @@ function ApplicationForm() {
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = event.currentTarget
-    const fields = new FormData(form)
+    const fields = new FormData(event.currentTarget)
     mutation.mutate(
       {
-        company: String(fields.get('company')),
+        company_id: Number(fields.get('company_id')),
         role: String(fields.get('role')),
         status: fields.get('status') === 'saved' ? 'saved' : 'applied',
       },
-      { onSuccess: () => form.reset() },
+      { onSuccess: () => setFormKey((key) => key + 1) },
     )
   }
 
   const fieldErrors = mutation.error instanceof ProblemError ? mutation.error.problem.errors : undefined
 
   return (
-    <form onSubmit={handleSubmit} className="mb-8 flex flex-wrap items-start gap-3">
-      <label className="flex flex-col gap-1 text-sm">
-        Company
-        <input name="company" className="rounded border px-2 py-1" />
-        {fieldErrors?.company && <span className="text-red-600">{fieldErrors.company}</span>}
-      </label>
+    <form key={formKey} onSubmit={handleSubmit} className="mb-8 flex flex-wrap items-start gap-3">
+      <CompanyField error={fieldErrors?.company_id} />
       <label className="flex flex-col gap-1 text-sm">
         Role
         <input name="role" className="rounded border px-2 py-1" />
