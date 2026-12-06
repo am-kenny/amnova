@@ -162,6 +162,16 @@ func TestApplicationUpdateErrors(t *testing.T) {
 			update: domain.ApplicationUpdate{Status: new(domain.Status("unknown"))},
 			want:   domain.FieldErrors{"status": "must be a valid status"},
 		},
+		{
+			name:   "applied date in the future",
+			update: domain.ApplicationUpdate{AppliedAt: new(now.Add(time.Second))},
+			want:   domain.FieldErrors{"applied_at": "cannot be in the future"},
+		},
+		{
+			name:   "applied date when moving back to saved",
+			update: domain.ApplicationUpdate{Status: new(domain.StatusSaved), AppliedAt: new(now)},
+			want:   domain.FieldErrors{"applied_at": "must be empty for a saved application"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -182,6 +192,20 @@ func TestApplicationUpdateErrors(t *testing.T) {
 				t.Errorf("application changed to %+v, want it unchanged", app)
 			}
 		})
+	}
+}
+
+func TestApplicationUpdateSavedToAppliedWithDate(t *testing.T) {
+	appliedAt := time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)
+	app := domain.Application{ID: 1, Status: domain.StatusSaved}
+
+	if err := app.Update(domain.ApplicationUpdate{Status: new(domain.StatusApplied), AppliedAt: &appliedAt}, now); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	// The given date wins over the time ChangeStatus records
+	if app.AppliedAt == nil || !app.AppliedAt.Equal(appliedAt) {
+		t.Errorf("applied at = %v, want %v", app.AppliedAt, appliedAt)
 	}
 }
 

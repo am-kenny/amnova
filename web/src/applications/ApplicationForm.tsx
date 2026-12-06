@@ -4,21 +4,16 @@ import type { SubmitEvent } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import CompanyField from './CompanyField.tsx'
+import { localDate, startOfDay } from './dates.ts'
 
 type ApplicationInput = components['schemas']['ApplicationInput']
 type InputStatus = ApplicationInput['status']
-
-// localDate returns the date as YYYY-MM-DD in local time, the format of a date input.
-function localDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
 
 // appliedAt turns the picked day into the API's applied_at. Today is left
 // out, so the server records the current time instead of midnight.
 function appliedAt(day: string): string | undefined {
   if (!day || day === localDate(new Date())) return undefined
-  return new Date(`${day}T00:00`).toISOString()
+  return startOfDay(day)
 }
 
 function ApplicationForm() {

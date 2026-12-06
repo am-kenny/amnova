@@ -117,6 +117,11 @@ export interface components {
             company_id?: number;
             role?: string;
             status?: components["schemas"]["Status"];
+            /**
+             * Format: date-time
+             * @description Defaults to now when the status is applied. Must be empty when the status is saved.
+             */
+            applied_at?: string;
         };
         CompanyInput: {
             /** @description Must be unique, ignoring case. */

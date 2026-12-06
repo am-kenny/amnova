@@ -90,6 +90,9 @@ type ApplicationInputStatus string
 
 // ApplicationUpdate defines model for ApplicationUpdate.
 type ApplicationUpdate struct {
+	// AppliedAt Defaults to now when the status is applied. Must be empty when the status is saved.
+	AppliedAt *time.Time `json:"applied_at,omitempty"`
+
 	// CompanyId Moves the application to this company.
 	CompanyId *int64  `json:"company_id,omitempty"`
 	Role      *string `json:"role,omitempty"`

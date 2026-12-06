@@ -1,21 +1,28 @@
+import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import CompanyField from './CompanyField.tsx'
+import { localDate, startOfDay } from './dates.ts'
 import { useUpdateApplication } from './useUpdateApplication.ts'
 
 type Application = components['schemas']['Application']
 
 function ApplicationEditForm({ application, onDone }: { application: Application; onDone: () => void }) {
   const mutation = useUpdateApplication(application.id)
+  const [today] = useState(() => localDate(new Date()))
+  const appliedDay = application.applied_at ? localDate(new Date(application.applied_at)) : undefined
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
+    const day = fields.get('applied_at')
     mutation.mutate(
       {
         company_id: Number(fields.get('company_id')),
         role: String(fields.get('role')),
+        // Only a changed day is sent, so an unchanged date keeps its exact time
+        applied_at: typeof day === 'string' && day !== appliedDay ? startOfDay(day) : undefined,
       },
       { onSuccess: onDone },
     )
@@ -31,6 +38,20 @@ function ApplicationEditForm({ application, onDone }: { application: Application
         <input name="role" defaultValue={application.role} className="rounded border px-2 py-1" />
         {fieldErrors?.role && <span className="text-red-600">{fieldErrors.role}</span>}
       </label>
+      {application.status !== 'saved' && (
+        <label className="flex flex-col gap-1 text-sm">
+          Applied on
+          <input
+            type="date"
+            name="applied_at"
+            defaultValue={appliedDay}
+            max={today}
+            required
+            className="rounded border px-2 py-1"
+          />
+          {fieldErrors?.applied_at && <span className="text-red-600">{fieldErrors.applied_at}</span>}
+        </label>
+      )}
       <button
         type="submit"
         disabled={mutation.isPending}

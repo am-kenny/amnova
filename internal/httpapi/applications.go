@@ -69,6 +69,7 @@ func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationR
 		CompanyID: req.Body.CompanyId,
 		Role:      req.Body.Role,
 		Status:    (*domain.Status)(req.Body.Status),
+		AppliedAt: req.Body.AppliedAt,
 	}, now)
 
 	if fieldErrs, ok := errors.AsType[domain.FieldErrors](err); ok {
