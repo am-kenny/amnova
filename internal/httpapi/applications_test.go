@@ -179,6 +179,29 @@ func TestUpdateApplication(t *testing.T) {
 	}
 }
 
+func TestUpdateApplicationAppliedAt(t *testing.T) {
+	store := &fakeStore{
+		companies: []domain.Company{{ID: 1, Name: "Aperture Science"}},
+		apps: []domain.Application{
+			{ID: 1, Company: domain.CompanyRef{ID: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
+		},
+	}
+
+	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", `{"applied_at":"2026-11-20T09:00:00Z"}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body)
+	}
+
+	var got oapi.Application
+	decode(t, rec, "application/json", &got)
+
+	want := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	if got.AppliedAt == nil || !got.AppliedAt.Equal(want) {
+		t.Errorf("applied_at = %v, want %v", got.AppliedAt, want)
+	}
+}
+
 func TestUpdateApplicationInvalid(t *testing.T) {
 	store := &fakeStore{apps: []domain.Application{{ID: 1, Status: domain.StatusApplied}}}
 
