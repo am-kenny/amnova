@@ -72,6 +72,7 @@ type ApplicationUpdate struct {
 	CompanyID *int64
 	Role      *string
 	Status    *Status
+	AppliedAt *time.Time
 }
 
 // Update applies u to the application.
@@ -94,6 +95,17 @@ func (a *Application) Update(u ApplicationUpdate, now time.Time) error {
 			errs["status"] = "must be a valid status"
 		} else {
 			next.ChangeStatus(*u.Status, now)
+		}
+	}
+	if u.AppliedAt != nil {
+		appliedAt := u.AppliedAt.UTC()
+		switch {
+		case next.Status == StatusSaved:
+			errs["applied_at"] = "must be empty for a saved application"
+		case appliedAt.After(now):
+			errs["applied_at"] = "cannot be in the future"
+		default:
+			next.AppliedAt = &appliedAt
 		}
 	}
 

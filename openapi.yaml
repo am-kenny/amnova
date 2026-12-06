@@ -217,6 +217,10 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/Status"
+        applied_at:
+          type: string
+          format: date-time
+          description: Defaults to now when the status is applied. Must be empty when the status is saved.
     CompanyInput:
       type: object
       required: [name]
