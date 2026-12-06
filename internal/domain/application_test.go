@@ -162,7 +162,7 @@ func TestApplicationUpdateErrors(t *testing.T) {
 			update: domain.ApplicationUpdate{Status: new(domain.Status("unknown"))},
 			want:   domain.FieldErrors{"status": "must be a valid status"},
 		},
-				{
+		{
 			name:   "applied date in the future",
 			update: domain.ApplicationUpdate{AppliedAt: new(now.Add(time.Second))},
 			want:   domain.FieldErrors{"applied_at": "cannot be in the future"},
