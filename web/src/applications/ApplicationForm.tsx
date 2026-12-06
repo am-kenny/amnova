@@ -6,9 +6,26 @@ import type { components } from '../api/schema'
 import CompanyField from './CompanyField.tsx'
 
 type ApplicationInput = components['schemas']['ApplicationInput']
+type InputStatus = ApplicationInput['status']
+
+// localDate returns the date as YYYY-MM-DD in local time, the format of a date input.
+function localDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+// appliedAt turns the picked day into the API's applied_at. Today is left
+// out, so the server records the current time instead of midnight.
+function appliedAt(day: string): string | undefined {
+  if (!day || day === localDate(new Date())) return undefined
+  return new Date(`${day}T00:00`).toISOString()
+}
 
 function ApplicationForm() {
   const [formKey, setFormKey] = useState(0)
+  const [status, setStatus] = useState<InputStatus>('applied')
+  // Read once per form, as rendering must not depend on the clock
+  const [today, setToday] = useState(() => localDate(new Date()))
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: async (input: ApplicationInput) => {
@@ -26,9 +43,16 @@ function ApplicationForm() {
       {
         company_id: Number(fields.get('company_id')),
         role: String(fields.get('role')),
-        status: fields.get('status') === 'saved' ? 'saved' : 'applied',
+        status,
+        applied_at: status === 'applied' ? appliedAt(String(fields.get('applied_at'))) : undefined,
       },
-      { onSuccess: () => setFormKey((key) => key + 1) },
+      {
+        onSuccess: () => {
+          setFormKey((key) => key + 1)
+          setStatus('applied')
+          setToday(localDate(new Date()))
+        },
+      },
     )
   }
 
@@ -44,11 +68,30 @@ function ApplicationForm() {
       </label>
       <label className="flex flex-col gap-1 text-sm">
         Status
-        <select name="status" defaultValue="applied" className="rounded border px-2 py-1">
+        <select
+          name="status"
+          value={status}
+          onChange={(event) => setStatus(event.target.value as InputStatus)}
+          className="rounded border px-2 py-1"
+        >
           <option value="saved">Saved</option>
           <option value="applied">Applied</option>
         </select>
       </label>
+      {status === 'applied' && (
+        <label className="flex flex-col gap-1 text-sm">
+          Applied on
+          <input
+            type="date"
+            name="applied_at"
+            defaultValue={today}
+            max={today}
+            required
+            className="rounded border px-2 py-1"
+          />
+          {fieldErrors?.applied_at && <span className="text-red-600">{fieldErrors.applied_at}</span>}
+        </label>
+      )}
       <button
         type="submit"
         disabled={mutation.isPending}
