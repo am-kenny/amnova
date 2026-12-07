@@ -24,3 +24,10 @@ type Company struct {
 	CreatedAt string
 	UpdatedAt string
 }
+
+type Posting struct {
+	ID            int64
+	ApplicationID sql.NullInt64
+	Url           string
+	CreatedAt     string
+}

@@ -38,11 +38,18 @@ func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInpu
 	return getApplication(ctx, q, r.ID)
 }
 
-// ListApplications returns all applications, newest first.
+// ListApplications returns all applications with related postings, newest first.
 func (s *Store) ListApplications(ctx context.Context) ([]domain.Application, error) {
-	rows, err := sqlc.New(s.db).ListApplications(ctx)
+	q := sqlc.New(s.db)
+
+	rows, err := q.ListApplications(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list applications: %w", err)
+	}
+
+	postings, err := postingsByApplication(ctx, q)
+	if err != nil {
+		return nil, err
 	}
 
 	apps := make([]domain.Application, 0, len(rows))
@@ -51,6 +58,7 @@ func (s *Store) ListApplications(ctx context.Context) ([]domain.Application, err
 		if err != nil {
 			return nil, err
 		}
+		app.Postings = postings[app.ID]
 		apps = append(apps, app)
 	}
 
@@ -106,7 +114,7 @@ func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.Applic
 	return app, nil
 }
 
-// getApplication reads one application.
+// getApplication reads one application with related postings.
 // Returns domain.ErrNotFound for an unknown id.
 func getApplication(ctx context.Context, q *sqlc.Queries, id int64) (domain.Application, error) {
 	r, err := q.GetApplication(ctx, id)
@@ -117,7 +125,17 @@ func getApplication(ctx context.Context, q *sqlc.Queries, id int64) (domain.Appl
 		return domain.Application{}, fmt.Errorf("get application: %w", err)
 	}
 
-	return toApplication(r.ID, r.CompanyID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
+	app, err := toApplication(r.ID, r.CompanyID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
+	if err != nil {
+		return domain.Application{}, err
+	}
+
+	app.Postings, err = listApplicationPostings(ctx, q, id)
+	if err != nil {
+		return domain.Application{}, err
+	}
+
+	return app, nil
 }
 
 // toApplication builds a domain application from stored columns.

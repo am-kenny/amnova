@@ -65,6 +65,7 @@ type Application struct {
 	Status    Status
 	AppliedAt *time.Time
 	CreatedAt time.Time
+	Postings  []Posting
 }
 
 // ApplicationUpdate holds the fields to change. A nil field stays as it is.
