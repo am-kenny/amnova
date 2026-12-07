@@ -11,6 +11,7 @@ import (
 type Store interface {
 	ApplicationStore
 	CompanyStore
+	PostingStore
 }
 
 // api implements the operations in openapi.yaml.

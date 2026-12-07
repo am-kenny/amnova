@@ -72,8 +72,11 @@ type Application struct {
 	Company   CompanyRef `json:"company"`
 	CreatedAt time.Time  `json:"created_at"`
 	Id        int64      `json:"id"`
-	Role      string     `json:"role"`
-	Status    Status     `json:"status"`
+
+	// Postings In the order they were added.
+	Postings []Posting `json:"postings"`
+	Role     string    `json:"role"`
+	Status   Status    `json:"status"`
 }
 
 // ApplicationInput defines model for ApplicationInput.
@@ -124,6 +127,22 @@ type CompanyUpdate struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// Posting defines model for Posting.
+type Posting struct {
+	ApplicationId *int64    `json:"application_id"`
+	CreatedAt     time.Time `json:"created_at"`
+	Id            int64     `json:"id"`
+	Url           string    `json:"url"`
+}
+
+// PostingInput defines model for PostingInput.
+type PostingInput struct {
+	ApplicationId int64 `json:"application_id"`
+
+	// Url An absolute http or https URL, unique within the application.
+	Url string `json:"url"`
+}
+
 // Problem An error in the RFC 9457 problem details format.
 type Problem struct {
 	// Code Stable machine-readable error code.
@@ -148,6 +167,9 @@ type CreateCompanyJSONRequestBody = CompanyInput
 
 // UpdateCompanyJSONRequestBody defines body for UpdateCompany for application/json ContentType.
 type UpdateCompanyJSONRequestBody = CompanyUpdate
+
+// CreatePostingJSONRequestBody defines body for CreatePosting for application/json ContentType.
+type CreatePostingJSONRequestBody = PostingInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -175,6 +197,12 @@ type ServerInterface interface {
 	// UpdateCompany Update a company
 	// (PATCH /companies/{id})
 	UpdateCompany(w http.ResponseWriter, r *http.Request, id int64)
+	// CreatePosting Add a posting to an application
+	// (POST /postings)
+	CreatePosting(w http.ResponseWriter, r *http.Request)
+	// DeletePosting Delete a posting
+	// (DELETE /postings/{id})
+	DeletePosting(w http.ResponseWriter, r *http.Request, id int64)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -346,6 +374,46 @@ func (siw *ServerInterfaceWrapper) UpdateCompany(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// CreatePosting operation middleware
+func (siw *ServerInterfaceWrapper) CreatePosting(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePosting(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePosting operation middleware
+func (siw *ServerInterfaceWrapper) DeletePosting(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePosting(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -474,6 +542,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/companies/{id}", wrapper.DeleteCompany)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/companies/{id}", wrapper.GetCompany)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/companies/{id}", wrapper.UpdateCompany)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/postings", wrapper.CreatePosting)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/postings/{id}", wrapper.DeletePosting)
 
 	return m
 }
@@ -952,6 +1022,124 @@ func (response UpdateCompanydefaultApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
+type CreatePostingRequestObject struct {
+	Body *CreatePostingJSONRequestBody
+}
+
+type CreatePostingResponseObject interface {
+	VisitCreatePostingResponse(w http.ResponseWriter) error
+}
+
+type CreatePosting201JSONResponse Posting
+
+func (response CreatePosting201JSONResponse) VisitCreatePostingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePosting409ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePosting409ApplicationProblemPlusJSONResponse) VisitCreatePostingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePosting422ApplicationProblemPlusJSONResponse Problem
+
+func (response CreatePosting422ApplicationProblemPlusJSONResponse) VisitCreatePostingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePostingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreatePostingdefaultApplicationProblemPlusJSONResponse) VisitCreatePostingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePostingRequestObject struct {
+	Id int64 `json:"id"`
+}
+
+type DeletePostingResponseObject interface {
+	VisitDeletePostingResponse(w http.ResponseWriter) error
+}
+
+type DeletePosting204Response struct {
+}
+
+func (response DeletePosting204Response) VisitDeletePostingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePosting404ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePosting404ApplicationProblemPlusJSONResponse) VisitDeletePostingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePostingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeletePostingdefaultApplicationProblemPlusJSONResponse) VisitDeletePostingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListApplications List applications, newest first
@@ -978,6 +1166,12 @@ type StrictServerInterface interface {
 	// UpdateCompany Update a company
 	// (PATCH /companies/{id})
 	UpdateCompany(ctx context.Context, request UpdateCompanyRequestObject) (UpdateCompanyResponseObject, error)
+	// CreatePosting Add a posting to an application
+	// (POST /postings)
+	CreatePosting(ctx context.Context, request CreatePostingRequestObject) (CreatePostingResponseObject, error)
+	// DeletePosting Delete a posting
+	// (DELETE /postings/{id})
+	DeletePosting(ctx context.Context, request DeletePostingRequestObject) (DeletePostingResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1243,6 +1437,63 @@ func (sh *strictHandler) UpdateCompany(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCompanyResponseObject); ok {
 		if err := validResponse.VisitUpdateCompanyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePosting operation middleware
+func (sh *strictHandler) CreatePosting(w http.ResponseWriter, r *http.Request) {
+	var request CreatePostingRequestObject
+
+	var body CreatePostingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreatePosting(ctx, request.(CreatePostingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePosting")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePostingResponseObject); ok {
+		if err := validResponse.VisitCreatePostingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePosting operation middleware
+func (sh *strictHandler) DeletePosting(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DeletePostingRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePosting(ctx, request.(DeletePostingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePosting")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePostingResponseObject); ok {
+		if err := validResponse.VisitDeletePostingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

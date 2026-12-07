@@ -77,6 +77,7 @@ func TestCreateApplication(t *testing.T) {
 		Status:    oapi.StatusApplied,
 		AppliedAt: &now,
 		CreatedAt: now,
+		Postings:  []oapi.Posting{},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %+v, want %+v", got, want)
@@ -118,7 +119,10 @@ func TestCreateApplicationUnknownCompany(t *testing.T) {
 
 func TestListApplications(t *testing.T) {
 	store := &fakeStore{apps: []domain.Application{
-		{ID: 2, Company: domain.CompanyRef{ID: 2, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now},
+		{
+			ID: 2, Company: domain.CompanyRef{ID: 2, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &now, CreatedAt: now,
+			Postings: []domain.Posting{{ID: 7, ApplicationID: new(int64(2)), URL: "https://jobs.example.com/7", CreatedAt: now}},
+		},
 		{ID: 1, Company: domain.CompanyRef{ID: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: now},
 	}}
 
@@ -132,8 +136,11 @@ func TestListApplications(t *testing.T) {
 	decode(t, rec, "application/json", &got)
 
 	want := []oapi.Application{
-		{Id: 2, Company: oapi.CompanyRef{Id: 2, Name: "Black Mesa"}, Role: "Platform Engineer", Status: oapi.StatusApplied, AppliedAt: &now, CreatedAt: now},
-		{Id: 1, Company: oapi.CompanyRef{Id: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: oapi.StatusSaved, CreatedAt: now},
+		{
+			Id: 2, Company: oapi.CompanyRef{Id: 2, Name: "Black Mesa"}, Role: "Platform Engineer", Status: oapi.StatusApplied, AppliedAt: &now, CreatedAt: now,
+			Postings: []oapi.Posting{{Id: 7, ApplicationId: new(int64(2)), Url: "https://jobs.example.com/7", CreatedAt: now}},
+		},
+		{Id: 1, Company: oapi.CompanyRef{Id: 1, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: oapi.StatusSaved, CreatedAt: now, Postings: []oapi.Posting{}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %+v, want %+v", got, want)
@@ -173,6 +180,7 @@ func TestUpdateApplication(t *testing.T) {
 		Status:    oapi.StatusInterviewing,
 		AppliedAt: &now,
 		CreatedAt: now,
+		Postings:  []oapi.Posting{},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %+v, want %+v", got, want)
