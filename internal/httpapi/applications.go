@@ -93,6 +93,12 @@ func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationR
 }
 
 func applicationToAPI(app domain.Application) oapi.Application {
+	// Never nil
+	postings := make([]oapi.Posting, 0, len(app.Postings))
+	for _, p := range app.Postings {
+		postings = append(postings, postingToAPI(p))
+	}
+
 	return oapi.Application{
 		Id:        app.ID,
 		Company:   oapi.CompanyRef{Id: app.Company.ID, Name: app.Company.Name},
@@ -100,5 +106,6 @@ func applicationToAPI(app domain.Application) oapi.Application {
 		Status:    oapi.Status(app.Status),
 		AppliedAt: app.AppliedAt,
 		CreatedAt: app.CreatedAt,
+		Postings:  postings,
 	}
 }

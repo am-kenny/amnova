@@ -80,6 +80,42 @@ export interface paths {
         patch: operations["updateCompany"];
         trace?: never;
     };
+    "/postings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a posting to an application */
+        post: operations["createPosting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a posting */
+        delete: operations["deletePosting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -108,6 +144,7 @@ export interface components {
             applied_at?: string | null;
             /** Format: date-time */
             created_at: string;
+            postings: components["schemas"]["Posting"][];
         };
         ApplicationUpdate: {
             /**
@@ -142,6 +179,21 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        PostingInput: {
+            /** Format: int64 */
+            application_id: number;
+            /** @description An absolute http or https URL. */
+            url: string;
+        };
+        Posting: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            application_id: number | null;
+            url: string;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description An error in the RFC 9457 problem details format. */
         Problem: {
@@ -370,6 +422,55 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPosting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostingInput"];
+            };
+        };
+        responses: {
+            /** @description The posting was added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Posting"];
+                };
+            };
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deletePosting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The posting was deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

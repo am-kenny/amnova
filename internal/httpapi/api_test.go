@@ -20,6 +20,7 @@ type fakeStore struct {
 	created   []domain.ApplicationInput
 	apps      []domain.Application
 	companies []domain.Company
+	postings  []domain.Posting
 }
 
 // do sends one request to the API and returns the response
