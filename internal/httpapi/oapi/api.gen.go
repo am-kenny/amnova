@@ -72,11 +72,9 @@ type Application struct {
 	Company   CompanyRef `json:"company"`
 	CreatedAt time.Time  `json:"created_at"`
 	Id        int64      `json:"id"`
-
-	// Postings In the order they were added.
-	Postings []Posting `json:"postings"`
-	Role     string    `json:"role"`
-	Status   Status    `json:"status"`
+	Postings  []Posting  `json:"postings"`
+	Role      string     `json:"role"`
+	Status    Status     `json:"status"`
 }
 
 // ApplicationInput defines model for ApplicationInput.
@@ -139,7 +137,7 @@ type Posting struct {
 type PostingInput struct {
 	ApplicationId int64 `json:"application_id"`
 
-	// Url An absolute http or https URL, unique within the application.
+	// Url An absolute http or https URL.
 	Url string `json:"url"`
 }
 
