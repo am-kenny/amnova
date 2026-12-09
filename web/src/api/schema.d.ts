@@ -133,6 +133,8 @@ export interface components {
              * @description Defaults to now when the status is applied. Must be empty when the status is saved.
              */
             applied_at?: string;
+            /** @description Postings created together with the application, in this order. */
+            postings?: components["schemas"]["NewPosting"][];
         };
         Application: {
             /** Format: int64 */
@@ -194,6 +196,10 @@ export interface components {
             url: string;
             /** Format: date-time */
             created_at: string;
+        };
+        NewPosting: {
+            /** @description An absolute http or https URL, unique within the application. */
+            url: string;
         };
         /** @description An error in the RFC 9457 problem details format. */
         Problem: {
