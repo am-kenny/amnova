@@ -13,10 +13,16 @@ import (
 	"github.com/am-kenny/amnova/internal/store/sqlc"
 )
 
-// CreateApplication stores a validated application and returns it.
+// CreateApplication stores a validated application with its postings and returns it.
 // Returns domain.FieldErrors for a company that does not exist.
 func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error) {
-	q := sqlc.New(s.db)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Application{}, fmt.Errorf("begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	q := sqlc.New(tx)
 	stamp := formatTime(now)
 
 	r, err := q.InsertApplication(ctx, sqlc.InsertApplicationParams{
@@ -34,8 +40,28 @@ func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInpu
 		return domain.Application{}, fmt.Errorf("insert application: %w", err)
 	}
 
-	// Read it back for the company name
-	return getApplication(ctx, q, r.ID)
+	for _, link := range in.PostingURLs {
+		_, err := q.InsertPosting(ctx, sqlc.InsertPostingParams{
+			ApplicationID: nullID(r.ID),
+			Url:           link,
+			CreatedAt:     stamp,
+		})
+		if err != nil {
+			return domain.Application{}, fmt.Errorf("insert posting: %w", err)
+		}
+	}
+
+	// Read it back for the company name and the postings
+	app, err := getApplication(ctx, q, r.ID)
+	if err != nil {
+		return domain.Application{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return domain.Application{}, fmt.Errorf("commit: %w", err)
+	}
+
+	return app, nil
 }
 
 // ListApplications returns all applications with related postings, newest first.

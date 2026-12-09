@@ -1,16 +1,18 @@
 package domain
 
 import (
+	"strconv"
 	"strings"
 	"time"
 )
 
 // ApplicationInput is the data entered for a new application.
 type ApplicationInput struct {
-	CompanyID int64
-	Role      string
-	Status    Status
-	AppliedAt *time.Time
+	CompanyID   int64
+	Role        string
+	Status      Status
+	AppliedAt   *time.Time
+	PostingURLs []string
 }
 
 // Validate checks the input and returns a cleaned copy.
@@ -48,6 +50,21 @@ func (in ApplicationInput) Validate(now time.Time) (ApplicationInput, error) {
 		out.AppliedAt = &appliedAt
 	default:
 		errs["status"] = "must be saved or applied"
+	}
+
+	seen := make(map[string]bool, len(in.PostingURLs))
+	for i, link := range in.PostingURLs {
+		link = strings.TrimSpace(link)
+		field := "postings." + strconv.Itoa(i) + ".url"
+
+		if problem := checkPostingURL(link); problem != "" {
+			errs[field] = problem
+		} else if seen[link] {
+			errs[field] = "duplicate"
+		}
+
+		seen[link] = true
+		out.PostingURLs = append(out.PostingURLs, link)
 	}
 
 	if len(errs) > 0 {

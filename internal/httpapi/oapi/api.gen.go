@@ -80,10 +80,13 @@ type Application struct {
 // ApplicationInput defines model for ApplicationInput.
 type ApplicationInput struct {
 	// AppliedAt Defaults to now when the status is applied. Must be empty when the status is saved.
-	AppliedAt *time.Time             `json:"applied_at,omitempty"`
-	CompanyId int64                  `json:"company_id"`
-	Role      string                 `json:"role"`
-	Status    ApplicationInputStatus `json:"status"`
+	AppliedAt *time.Time `json:"applied_at,omitempty"`
+	CompanyId int64      `json:"company_id"`
+
+	// Postings Postings created together with the application, in this order.
+	Postings *[]NewPosting          `json:"postings,omitempty"`
+	Role     string                 `json:"role"`
+	Status   ApplicationInputStatus `json:"status"`
 }
 
 // ApplicationInputStatus defines model for ApplicationInput.Status.
@@ -123,6 +126,12 @@ type CompanyRef struct {
 type CompanyUpdate struct {
 	// Name Must be unique, ignoring case.
 	Name *string `json:"name,omitempty"`
+}
+
+// NewPosting defines model for NewPosting.
+type NewPosting struct {
+	// Url An absolute http or https URL, unique within the application.
+	Url string `json:"url"`
 }
 
 // Posting defines model for Posting.

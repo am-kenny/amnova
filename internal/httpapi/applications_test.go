@@ -21,13 +21,21 @@ func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationIn
 	}
 
 	s.created = append(s.created, in)
+	id := int64(len(s.created))
+
+	var postings []domain.Posting
+	for i, link := range in.PostingURLs {
+		postings = append(postings, domain.Posting{ID: int64(i + 1), ApplicationID: new(id), URL: link, CreatedAt: now})
+	}
+
 	return domain.Application{
-		ID:        int64(len(s.created)),
+		ID:        id,
 		Company:   domain.CompanyRef{ID: in.CompanyID, Name: s.companies[c].Name},
 		Role:      in.Role,
 		Status:    in.Status,
 		AppliedAt: in.AppliedAt,
 		CreatedAt: now,
+		Postings:  postings,
 	}, nil
 }
 
@@ -61,7 +69,7 @@ func TestCreateApplication(t *testing.T) {
 	store := &fakeStore{companies: []domain.Company{{ID: 1, Name: "Aperture Science"}}}
 
 	rec := do(t, store, http.MethodPost, "/api/v1/applications",
-		`{"company_id":1,"role":" DevOps Engineer ","status":"applied"}`)
+		`{"company_id":1,"role":" DevOps Engineer ","status":"applied","postings":[{"url":" https://jobs.example.com/1 "}]}`)
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusCreated, rec.Body)
@@ -77,7 +85,7 @@ func TestCreateApplication(t *testing.T) {
 		Status:    oapi.StatusApplied,
 		AppliedAt: &now,
 		CreatedAt: now,
-		Postings:  []oapi.Posting{},
+		Postings:  []oapi.Posting{{Id: 1, ApplicationId: new(int64(1)), Url: "https://jobs.example.com/1", CreatedAt: now}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %+v, want %+v", got, want)

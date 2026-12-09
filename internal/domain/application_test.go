@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -30,6 +31,7 @@ func TestValidateApplication(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.in.CompanyID = 1
 			tt.in.Role = "\tDevOps Engineer\n"
+			tt.in.PostingURLs = []string{" https://jobs.example.com/1\n"}
 
 			got, err := tt.in.Validate(now)
 			if err != nil {
@@ -41,6 +43,9 @@ func TestValidateApplication(t *testing.T) {
 			}
 			if got.Role != "DevOps Engineer" {
 				t.Errorf("role = %q, want it trimmed", got.Role)
+			}
+			if want := []string{"https://jobs.example.com/1"}; !slices.Equal(got.PostingURLs, want) {
+				t.Errorf("posting urls = %q, want %q", got.PostingURLs, want)
 			}
 
 			var appliedAt string
@@ -87,6 +92,15 @@ func TestValidateApplicationErrors(t *testing.T) {
 			name: "saved with an applied date",
 			in:   domain.ApplicationInput{CompanyID: 1, Role: "DevOps Engineer", Status: domain.StatusSaved, AppliedAt: &yesterday},
 			want: domain.FieldErrors{"applied_at": "must be empty for a saved application"},
+		},
+		{
+			name: "bad and duplicate posting urls",
+			in: domain.ApplicationInput{CompanyID: 1, Role: "DevOps Engineer", Status: domain.StatusSaved, PostingURLs: []string{
+				"https://jobs.example.com/1",
+				"jobs.example.com/2",
+				" https://jobs.example.com/1 ",
+			}},
+			want: domain.FieldErrors{"postings.1.url": "must be an http or https URL", "postings.2.url": "duplicate"},
 		},
 	}
 

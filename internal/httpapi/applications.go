@@ -35,11 +35,19 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 	// The database stores whole seconds, so the response does too
 	now := a.now().UTC().Truncate(time.Second)
 
+	var links []string
+	if req.Body.Postings != nil {
+		for _, p := range *req.Body.Postings {
+			links = append(links, p.Url)
+		}
+	}
+
 	in, err := domain.ApplicationInput{
-		CompanyID: req.Body.CompanyId,
-		Role:      req.Body.Role,
-		Status:    domain.Status(req.Body.Status),
-		AppliedAt: req.Body.AppliedAt,
+		CompanyID:   req.Body.CompanyId,
+		Role:        req.Body.Role,
+		Status:      domain.Status(req.Body.Status),
+		AppliedAt:   req.Body.AppliedAt,
+		PostingURLs: links,
 	}.Validate(now)
 
 	var app domain.Application

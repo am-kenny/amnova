@@ -69,7 +69,7 @@ func TestCreateAndListApplications(t *testing.T) {
 
 	inputs := []domain.ApplicationInput{
 		{CompanyID: aperture, Role: "DevOps Engineer", Status: domain.StatusSaved},
-		{CompanyID: blackMesa, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later},
+		{CompanyID: blackMesa, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, PostingURLs: []string{greenhouseURL}},
 	}
 	clocks := []time.Time{created, later}
 
@@ -85,7 +85,10 @@ func TestCreateAndListApplications(t *testing.T) {
 	// Times come back in UTC
 	want := []domain.Application{
 		{ID: apps[0].ID, Company: domain.CompanyRef{ID: aperture, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: created.UTC()},
-		{ID: apps[1].ID, Company: domain.CompanyRef{ID: blackMesa, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, CreatedAt: later},
+		{
+			ID: apps[1].ID, Company: domain.CompanyRef{ID: blackMesa, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, CreatedAt: later,
+			Postings: []domain.Posting{{ID: 1, ApplicationID: new(apps[1].ID), URL: greenhouseURL, CreatedAt: later}},
+		},
 	}
 	if !reflect.DeepEqual(apps, want) {
 		t.Errorf("CreateApplication returned\n%+v\nwant\n%+v", apps, want)
