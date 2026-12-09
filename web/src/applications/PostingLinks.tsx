@@ -20,9 +20,9 @@ function PostingLink({ posting }: { posting: Posting }) {
       target="_blank"
       rel="noopener noreferrer"
       title={posting.url}
-      className="inline-flex items-center gap-1 rounded px-1.5 hover:bg-gray-100"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 hover:bg-gray-100"
     >
-      <span className="truncate">{hostOf(posting.url)}</span>
+      {hostOf(posting.url)}
       <ExternalLink className="size-4" />
     </a>
   )
