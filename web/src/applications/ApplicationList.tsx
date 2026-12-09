@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { SquarePen } from 'lucide-react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import ApplicationEditForm from './ApplicationEditForm.tsx'
@@ -102,8 +103,13 @@ function ApplicationList() {
                 <PostingLinks postings={app.postings} />
               </td>
               <td className="py-2 text-right">
-                <button type="button" onClick={() => setEditingId(app.id)} className="text-sm underline">
-                  Edit
+                <button
+                  type="button"
+                  onClick={() => setEditingId(app.id)}
+                  title="Edit"
+                  className="rounded p-1 hover:bg-gray-100"
+                >
+                  <SquarePen className="size-4" />
                 </button>
               </td>
             </tr>
