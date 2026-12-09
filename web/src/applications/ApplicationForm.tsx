@@ -34,12 +34,14 @@ function ApplicationForm() {
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
+    const url = String(fields.get('url'))
     mutation.mutate(
       {
         company_id: Number(fields.get('company_id')),
         role: String(fields.get('role')),
         status,
         applied_at: status === 'applied' ? appliedAt(String(fields.get('applied_at'))) : undefined,
+        postings: url ? [{ url }] : [],
       },
       {
         onSuccess: () => {
@@ -60,6 +62,17 @@ function ApplicationForm() {
         Role
         <input name="role" className="rounded border px-2 py-1" />
         {fieldErrors?.role && <span className="text-red-600">{fieldErrors.role}</span>}
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        Job URL
+        <input
+          type="url"
+          name="url"
+          pattern="https?://.+"
+          placeholder="https://"
+          className="w-72 rounded border px-2 py-1"
+        />
+        {fieldErrors?.['postings.0.url'] && <span className="text-red-600">{fieldErrors['postings.0.url']}</span>}
       </label>
       <label className="flex flex-col gap-1 text-sm">
         Status
