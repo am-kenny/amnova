@@ -30,12 +30,8 @@ func (in PostingInput) Validate() (PostingInput, error) {
 		errs["application_id"] = "required"
 	}
 
-	u, err := url.Parse(out.URL)
-	switch {
-	case out.URL == "":
-		errs["url"] = "required"
-	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
-		errs["url"] = "must be an http or https URL"
+	if problem := checkPostingURL(out.URL); problem != "" {
+		errs["url"] = problem
 	}
 
 	if len(errs) > 0 {
@@ -43,6 +39,20 @@ func (in PostingInput) Validate() (PostingInput, error) {
 	}
 
 	return out, nil
+}
+
+// checkPostingURL returns what is wrong with a posting URL, or "" if it is valid.
+func checkPostingURL(s string) string {
+	if s == "" {
+		return "required"
+	}
+
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "must be an http or https URL"
+	}
+
+	return ""
 }
 
 // Posting is a job ad at one URL.

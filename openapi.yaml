@@ -227,6 +227,11 @@ components:
           type: string
           format: date-time
           description: Defaults to now when the status is applied. Must be empty when the status is saved.
+        postings:
+          type: array
+          description: Postings created together with the application, in this order.
+          items:
+            $ref: "#/components/schemas/NewPosting"
     Application:
       type: object
       required: [id, company, role, status, created_at, postings]
@@ -326,6 +331,13 @@ components:
         created_at:
           type: string
           format: date-time
+    NewPosting:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: An absolute http or https URL, unique within the application.
     Problem:
       description: An error in the RFC 9457 problem details format.
       type: object
