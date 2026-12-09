@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import ApplicationEditForm from './ApplicationEditForm.tsx'
+import PostingLinks from './PostingLinks.tsx'
 import { useUpdateApplication } from './useUpdateApplication.ts'
 
 type Application = components['schemas']['Application']
@@ -77,6 +78,7 @@ function ApplicationList() {
           <th className="py-2 font-medium">Role</th>
           <th className="py-2 font-medium">Status</th>
           <th className="py-2 font-medium">Applied</th>
+          <th className="py-2 font-medium">Links</th>
           <th className="py-2" />
         </tr>
       </thead>
@@ -84,7 +86,7 @@ function ApplicationList() {
         {data.map((app) =>
           app.id === editingId ? (
             <tr key={app.id} className="border-b last:border-0">
-              <td colSpan={5}>
+              <td colSpan={6}>
                 <ApplicationEditForm application={app} onDone={() => setEditingId(undefined)} />
               </td>
             </tr>
@@ -96,6 +98,9 @@ function ApplicationList() {
                 <StatusSelect application={app} />
               </td>
               <td className="py-2">{app.applied_at ? dateFormat.format(new Date(app.applied_at)) : '-'}</td>
+              <td className="py-2">
+                <PostingLinks postings={app.postings} />
+              </td>
               <td className="py-2 text-right">
                 <button type="button" onClick={() => setEditingId(app.id)} className="text-sm underline">
                   Edit
