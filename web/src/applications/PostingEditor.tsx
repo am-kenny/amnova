@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
+import { Trash } from 'lucide-react'
 import { ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import { useCreatePosting, useDeletePosting } from './usePostings.ts'
@@ -43,9 +44,10 @@ function PostingEditor({ application }: { application: Application }) {
                 type="button"
                 onClick={() => handleRemove(posting)}
                 disabled={remove.isPending}
-                className="text-gray-500 hover:text-red-600 disabled:opacity-50"
+                title="Remove link"
+                className="rounded p-1 text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
               >
-                Remove
+                <Trash className="size-4" />
               </button>
             </li>
           ))}
