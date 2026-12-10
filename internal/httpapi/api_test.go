@@ -1,7 +1,12 @@
 package httpapi_test
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -15,6 +20,9 @@ import (
 // now is the API clock in these tests
 var now = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 
+// errStore is the error failingStore returns
+var errStore = errors.New("database is locked")
+
 // fakeStore simulates store
 type fakeStore struct {
 	created   []domain.ApplicationInput
@@ -23,8 +31,15 @@ type fakeStore struct {
 	postings  []domain.Posting
 }
 
+// failingStore fails to list applications
+type failingStore struct{ *fakeStore }
+
+func (failingStore) ListApplications(context.Context) ([]domain.Application, error) {
+	return nil, errStore
+}
+
 // do sends one request to the API and returns the response
-func do(t *testing.T, store *fakeStore, method, path, body string) *httptest.ResponseRecorder {
+func do(t *testing.T, store httpapi.Store, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -59,4 +74,22 @@ func wantProblem(t *testing.T, rec *httptest.ResponseRecorder, status int, code 
 	}
 
 	return got
+}
+
+func TestInternalError(t *testing.T) {
+	// Capture the log to see the cause there
+	var logs bytes.Buffer
+	defaultLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(defaultLogger) })
+
+	rec := do(t, failingStore{&fakeStore{}}, http.MethodGet, "/api/v1/applications", "")
+
+	if strings.Contains(rec.Body.String(), errStore.Error()) {
+		t.Errorf("body shows the cause: %s", rec.Body)
+	}
+	wantProblem(t, rec, http.StatusInternalServerError, "internal_error")
+	if !strings.Contains(logs.String(), errStore.Error()) {
+		t.Errorf("log misses the cause: %s", &logs)
+	}
 }

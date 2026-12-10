@@ -22,7 +22,9 @@ type api struct {
 
 // NewAPI returns the API routes under /api/v1.
 func NewAPI(store Store, now func() time.Time) http.Handler {
-	strict := oapi.NewStrictHandler(&api{store: store, now: now}, nil)
+	strict := oapi.NewStrictHandlerWithOptions(&api{store: store, now: now}, nil, oapi.StrictHTTPServerOptions{
+		ResponseErrorHandlerFunc: internalError,
+	})
 
 	return oapi.HandlerWithOptions(strict, oapi.StdHTTPServerOptions{BaseURL: "/api/v1"})
 }
