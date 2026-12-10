@@ -93,3 +93,19 @@ func TestInternalError(t *testing.T) {
 		t.Errorf("log misses the cause: %s", &logs)
 	}
 }
+
+func TestBadRequest(t *testing.T) {
+	tests := []struct {
+		name, method, path, body string
+	}{
+		{"malformed JSON", http.MethodPost, "/api/v1/applications", `{"role":`},
+		{"id not a number", http.MethodPatch, "/api/v1/applications/abc", `{"role":"SRE"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := do(t, &fakeStore{}, tt.method, tt.path, tt.body)
+
+			wantProblem(t, rec, http.StatusBadRequest, "bad_request")
+		})
+	}
+}
