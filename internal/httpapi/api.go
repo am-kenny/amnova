@@ -39,4 +39,3 @@ func NewAPI(store Store, now func() time.Time) http.Handler {
 		ErrorHandlerFunc: badRequest,
 	})
 }
-
