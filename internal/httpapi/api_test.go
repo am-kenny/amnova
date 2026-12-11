@@ -109,3 +109,19 @@ func TestBadRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestUnknownRoute(t *testing.T) {
+	tests := []struct {
+		name, method, path string
+	}{
+		{"unknown path", http.MethodGet, "/api/v1/jobs"},
+		{"wrong method", http.MethodDelete, "/api/v1/applications"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := do(t, &fakeStore{}, tt.method, tt.path, "")
+
+			wantProblem(t, rec, http.StatusNotFound, "not_found")
+		})
+	}
+}

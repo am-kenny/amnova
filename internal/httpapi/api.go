@@ -27,8 +27,15 @@ func NewAPI(store Store, now func() time.Time) http.Handler {
 		ResponseErrorHandlerFunc: internalError,
 	})
 
+	mux := http.NewServeMux()
+	// Matches unknown paths and methods
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeProblem(w, http.StatusNotFound, "not_found", "The path does not exist")
+	})
+
 	return oapi.HandlerWithOptions(strict, oapi.StdHTTPServerOptions{
 		BaseURL:          "/api/v1",
+		BaseRouter:       mux,
 		ErrorHandlerFunc: badRequest,
 	})
 }
