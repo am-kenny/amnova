@@ -33,9 +33,11 @@ func NewAPI(store Store, now func() time.Time) http.Handler {
 		writeProblem(w, http.StatusNotFound, "not_found", "The path does not exist")
 	})
 
-	return oapi.HandlerWithOptions(strict, oapi.StdHTTPServerOptions{
+	handler := oapi.HandlerWithOptions(strict, oapi.StdHTTPServerOptions{
 		BaseURL:          "/api/v1",
 		BaseRouter:       mux,
 		ErrorHandlerFunc: badRequest,
 	})
+
+	return recoverPanics(handler)
 }
