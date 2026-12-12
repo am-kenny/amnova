@@ -38,6 +38,13 @@ func (failingStore) ListApplications(context.Context) ([]domain.Application, err
 	return nil, errStore
 }
 
+// panickingStore panics when listing applications
+type panickingStore struct{ *fakeStore }
+
+func (panickingStore) ListApplications(context.Context) ([]domain.Application, error) {
+	panic("oh no")
+}
+
 // do sends one request to the API and returns the response
 func do(t *testing.T, store httpapi.Store, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -59,6 +66,16 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder, wantType string, v any
 	}
 }
 
+// captureLogs sends the default logger to a buffer until the test ends
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logs bytes.Buffer
+	defaultLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(defaultLogger) })
+	return &logs
+}
+
 // wantProblem checks that the response is a problem with the status and code
 func wantProblem(t *testing.T, rec *httptest.ResponseRecorder, status int, code string) oapi.Problem {
 	t.Helper()
@@ -77,11 +94,7 @@ func wantProblem(t *testing.T, rec *httptest.ResponseRecorder, status int, code 
 }
 
 func TestInternalError(t *testing.T) {
-	// Capture the log to see the cause there
-	var logs bytes.Buffer
-	defaultLogger := slog.Default()
-	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(defaultLogger) })
+	logs := captureLogs(t)
 
 	rec := do(t, failingStore{&fakeStore{}}, http.MethodGet, "/api/v1/applications", "")
 
@@ -90,7 +103,20 @@ func TestInternalError(t *testing.T) {
 	}
 	wantProblem(t, rec, http.StatusInternalServerError, "internal_error")
 	if !strings.Contains(logs.String(), errStore.Error()) {
-		t.Errorf("log misses the cause: %s", &logs)
+		t.Errorf("log misses the cause: %s", logs)
+	}
+}
+
+func TestPanic(t *testing.T) {
+	logs := captureLogs(t)
+
+	rec := do(t, panickingStore{&fakeStore{}}, http.MethodGet, "/api/v1/applications", "")
+
+	wantProblem(t, rec, http.StatusInternalServerError, "internal_error")
+	for _, want := range []string{`"msg":"handler panicked"`, `"panic":"oh no"`, `"msg":"request"`, `"status":500`} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("log misses %s: %s", want, logs)
+		}
 	}
 }
 

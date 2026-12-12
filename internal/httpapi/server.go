@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"time"
@@ -31,6 +32,7 @@ func Listen(addr string, handler http.Handler) (*Server, error) {
 		server: &http.Server{
 			Handler:           handler,
 			ReadHeaderTimeout: readHeaderTimeout,
+			ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
 		},
 	}, nil
 }
