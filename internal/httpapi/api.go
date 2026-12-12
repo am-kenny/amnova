@@ -39,5 +39,5 @@ func NewAPI(store Store, now func() time.Time) http.Handler {
 		ErrorHandlerFunc: badRequest,
 	})
 
-	return recoverPanics(handler)
+	return logRequests(recoverPanics(handler))
 }
