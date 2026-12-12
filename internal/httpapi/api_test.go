@@ -113,7 +113,7 @@ func TestPanic(t *testing.T) {
 	rec := do(t, panickingStore{&fakeStore{}}, http.MethodGet, "/api/v1/applications", "")
 
 	wantProblem(t, rec, http.StatusInternalServerError, "internal_error")
-	for _, want := range []string{`"msg":"request panicked"`, `"panic":"oh no"`, `"msg":"request"`, `"status":500`} {
+	for _, want := range []string{`"msg":"handler panicked"`, `"panic":"oh no"`, `"msg":"request"`, `"status":500`} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("log misses %s: %s", want, logs)
 		}
