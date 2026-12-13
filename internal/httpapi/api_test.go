@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexedwards/scs/v2/memstore"
+
 	"github.com/am-kenny/amnova/internal/domain"
 	"github.com/am-kenny/amnova/internal/httpapi"
 	"github.com/am-kenny/amnova/internal/httpapi/oapi"
@@ -51,7 +53,8 @@ func do(t *testing.T, store httpapi.Store, method, path, body string) *httptest.
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	httpapi.NewAPI(store, func() time.Time { return now }).ServeHTTP(rec, req)
+	sessions := memstore.NewWithCleanupInterval(0)
+	httpapi.NewAPI(store, sessions, func() time.Time { return now }).ServeHTTP(rec, req)
 	return rec
 }
 
