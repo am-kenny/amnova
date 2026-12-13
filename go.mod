@@ -3,6 +3,7 @@ module github.com/am-kenny/amnova
 go 1.27
 
 require (
+	github.com/alexedwards/scs/sqlite3store v0.0.0-20261119174900-ed2e92329119
 	github.com/oapi-codegen/runtime v1.9.1
 	github.com/pressly/goose/v3 v3.30.1
 	modernc.org/sqlite v1.63.0
