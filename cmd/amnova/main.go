@@ -46,9 +46,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	sessions := st.Sessions()
+	defer sessions.StopCleanup()
+
 	mux := http.NewServeMux()
 	mux.Handle("/", health.NewHandler(st))
-	mux.Handle("/api/", httpapi.NewAPI(st, time.Now))
+	mux.Handle("/api/", httpapi.NewAPI(st, sessions, time.Now))
 
 	srv, err := httpapi.Listen(cfg.Server.ListenAddr, mux)
 	if err != nil {

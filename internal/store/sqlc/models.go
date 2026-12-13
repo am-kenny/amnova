@@ -31,3 +31,9 @@ type Posting struct {
 	Url           string
 	CreatedAt     string
 }
+
+type Session struct {
+	Token  string
+	Data   []byte
+	Expiry float64
+}
