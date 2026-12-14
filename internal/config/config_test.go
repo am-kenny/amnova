@@ -8,6 +8,8 @@ import (
 	"github.com/am-kenny/amnova/internal/config"
 )
 
+const validPassword = "sixteen chars ok"
+
 func TestLoad(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -26,6 +28,7 @@ func TestLoad(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			clearEnv(t)
+			t.Setenv("AMNOVA_PASSWORD", validPassword)
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
@@ -50,6 +53,7 @@ func TestLoad(t *testing.T) {
 
 func TestLoadInvalidLevel(t *testing.T) {
 	clearEnv(t)
+	t.Setenv("AMNOVA_PASSWORD", validPassword)
 	t.Setenv("AMNOVA_LOG_LEVEL", "loud")
 
 	_, err := config.Load()
@@ -61,10 +65,43 @@ func TestLoadInvalidLevel(t *testing.T) {
 	}
 }
 
+func TestLoadPassword(t *testing.T) {
+	tests := []struct {
+		name     string
+		password string
+		wantErr  bool
+	}{
+		{"missing", "", true},
+		{"too short", "fifteen chars..", true},
+		{"long enough", validPassword, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("AMNOVA_PASSWORD", tt.password)
+
+			cfg, err := config.Load()
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "AMNOVA_PASSWORD") {
+					t.Errorf("Load error = %v, want one naming AMNOVA_PASSWORD", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if cfg.Auth.Password != tt.password {
+				t.Errorf("Password = %q, want %q", cfg.Auth.Password, tt.password)
+			}
+		})
+	}
+}
+
 // clearEnv unsets every variable Load reads, so the host environment cannot leak into a test
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"AMNOVA_LISTEN_ADDR", "AMNOVA_LOG_LEVEL", "AMNOVA_DATA_DIR"} {
+	for _, name := range []string{"AMNOVA_LISTEN_ADDR", "AMNOVA_LOG_LEVEL", "AMNOVA_DATA_DIR", "AMNOVA_PASSWORD"} {
 		t.Setenv(name, "")
 	}
 }

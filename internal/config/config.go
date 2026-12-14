@@ -1,10 +1,14 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"unicode/utf8"
 )
+
+const minPasswordLength = 16
 
 type section interface {
 	fields() []fieldSpec
@@ -12,6 +16,10 @@ type section interface {
 
 type defaulter interface {
 	defaults()
+}
+
+type validator interface {
+	validate() error
 }
 
 type fieldSpec struct {
@@ -84,10 +92,34 @@ func (cnf *StorageConfig) defaults() {
 	cnf.DataDir = "data"
 }
 
+type AuthConfig struct {
+	Password string
+}
+
+// fields returns list of fieldSpec, holding env definitions
+// and pointers into the AuthConfig for env loading
+func (cnf *AuthConfig) fields() []fieldSpec {
+	return []fieldSpec{
+		{"AMNOVA_PASSWORD", parseString(&cnf.Password)},
+	}
+}
+
+func (cnf *AuthConfig) validate() error {
+	if cnf.Password == "" {
+		return errors.New("AMNOVA_PASSWORD: required")
+	}
+	if utf8.RuneCountInString(cnf.Password) < minPasswordLength {
+		return fmt.Errorf("AMNOVA_PASSWORD: want at least %d characters", minPasswordLength)
+	}
+
+	return nil
+}
+
 type Config struct {
 	Server  ServerConfig
 	Log     LogConfig
 	Storage StorageConfig
+	Auth    AuthConfig
 }
 
 func (cfg *Config) sections() []section {
@@ -95,6 +127,7 @@ func (cfg *Config) sections() []section {
 		&cfg.Server,
 		&cfg.Log,
 		&cfg.Storage,
+		&cfg.Auth,
 	}
 }
 
@@ -110,6 +143,12 @@ func Load() (*Config, error) {
 
 		if err := loadFields(s.fields()); err != nil {
 			return nil, err
+		}
+
+		if v, ok := s.(validator); ok {
+			if err := v.validate(); err != nil {
+				return nil, err
+			}
 		}
 	}
 
