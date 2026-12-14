@@ -63,7 +63,7 @@ func TestLoginLimit(t *testing.T) {
 
 	wantProblem(t, rec, http.StatusTooManyRequests, "too_many_attempts")
 	if wait, err := strconv.Atoi(rec.Header().Get("Retry-After")); err != nil || wait < 1 || wait > 15 {
-		t.Errorf("Retry-After = %q, want 1 to 12 seconds", rec.Header().Get("Retry-After"))
+		t.Errorf("Retry-After = %q, want 1 to 15 seconds", rec.Header().Get("Retry-After"))
 	}
 }
 
