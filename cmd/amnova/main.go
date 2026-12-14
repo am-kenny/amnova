@@ -51,7 +51,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/", health.NewHandler(st))
-	mux.Handle("/api/", httpapi.NewAPI(st, sessions, time.Now))
+	mux.Handle("/api/", httpapi.NewAPI(st, sessions, cfg.Auth.Password, time.Now))
 
 	srv, err := httpapi.Listen(cfg.Server.ListenAddr, mux)
 	if err != nil {

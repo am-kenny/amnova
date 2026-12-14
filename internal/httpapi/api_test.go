@@ -22,6 +22,9 @@ import (
 // now is the API clock in these tests
 var now = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 
+// password is the login password in these tests
+const password = "correct horse battery staple"
+
 // errStore is the error failingStore returns
 var errStore = errors.New("database is locked")
 
@@ -47,15 +50,28 @@ func (panickingStore) ListApplications(context.Context) ([]domain.Application, e
 	panic("oh no")
 }
 
-// do sends one request to the API and returns the response
-func do(t *testing.T, store httpapi.Store, method, path, body string) *httptest.ResponseRecorder {
+// newAPI returns the API with sessions kept in memory
+func newAPI(store httpapi.Store) http.Handler {
+	return httpapi.NewAPI(store, memstore.NewWithCleanupInterval(0), password, func() time.Time { return now })
+}
+
+// serve sends one request with the cookies to h and returns the response
+func serve(t *testing.T, h http.Handler, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	sessions := memstore.NewWithCleanupInterval(0)
-	httpapi.NewAPI(store, sessions, func() time.Time { return now }).ServeHTTP(rec, req)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	h.ServeHTTP(rec, req)
 	return rec
+}
+
+// do sends one request to a new API and returns the response
+func do(t *testing.T, store httpapi.Store, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	return serve(t, newAPI(store), method, path, body)
 }
 
 // decode reads the JSON body into v, checking the content type first

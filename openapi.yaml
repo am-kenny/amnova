@@ -206,6 +206,44 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /auth/login:
+    post:
+      operationId: login
+      summary: Log in with the password and start a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "204":
+          description: Logged in.
+        "401":
+          $ref: "#/components/responses/Problem"
+        "429":
+          description: Too many login attempts
+          headers:
+            Retry-After:
+              description: Seconds until the next attempt is allowed
+              required: true
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: End the session
+      responses:
+        "204":
+          description: Logged out.
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   schemas:
     Status:
@@ -338,6 +376,12 @@ components:
         url:
           type: string
           description: An absolute http or https URL, unique within the application.
+    LoginInput:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
     Problem:
       description: An error in the RFC 9457 problem details format.
       type: object

@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"crypto/sha256"
 	"net/http"
 	"time"
 
 	"github.com/alexedwards/scs/v2"
+	"golang.org/x/time/rate"
 
 	"github.com/am-kenny/amnova/internal/httpapi/oapi"
 )
@@ -18,14 +20,24 @@ type Store interface {
 
 // api implements the operations in openapi.yaml.
 type api struct {
-	store Store
-	now   func() time.Time
+	store        Store
+	sessions     *scs.SessionManager
+	passwordHash [sha256.Size]byte
+	logins       *rate.Limiter
+	now          func() time.Time
 }
 
 // NewAPI returns the API routes under /api/v1.
-func NewAPI(store Store, sessions scs.Store, now func() time.Time) http.Handler {
+func NewAPI(store Store, sessions scs.Store, password string, now func() time.Time) http.Handler {
 	sm := newSessionManager(sessions)
-	strict := oapi.NewStrictHandlerWithOptions(&api{store: store, now: now}, nil, oapi.StrictHTTPServerOptions{
+	a := &api{
+		store:        store,
+		sessions:     sm,
+		passwordHash: sha256.Sum256([]byte(password)),
+		logins:       newLoginLimiter(),
+		now:          now,
+	}
+	strict := oapi.NewStrictHandlerWithOptions(a, nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
 		ResponseErrorHandlerFunc: internalError,
 	})

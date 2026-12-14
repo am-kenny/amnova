@@ -1,0 +1,89 @@
+package httpapi_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/alexedwards/scs/v2/memstore"
+
+	"github.com/am-kenny/amnova/internal/httpapi"
+)
+
+// loginBody is the JSON body of a login with the password
+func loginBody(password string) string {
+	return fmt.Sprintf(`{"password":%q}`, password)
+}
+
+// sessionCookie returns the session cookie the response sets, or nil
+func sessionCookie(rec *httptest.ResponseRecorder) *http.Cookie {
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == "amnova_session" {
+			return c
+		}
+	}
+	return nil
+}
+
+func TestLogin(t *testing.T) {
+	rec := do(t, &fakeStore{}, http.MethodPost, "/api/v1/auth/login", loginBody(password))
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusNoContent, rec.Body)
+	}
+	if c := sessionCookie(rec); c == nil || c.Value == "" {
+		t.Errorf("no session cookie in %q", rec.Header().Values("Set-Cookie"))
+	}
+}
+
+func TestLoginWrongPassword(t *testing.T) {
+	for _, pw := range []string{"wrong", ""} {
+		t.Run(strconv.Quote(pw), func(t *testing.T) {
+			rec := do(t, &fakeStore{}, http.MethodPost, "/api/v1/auth/login", loginBody(pw))
+
+			wantProblem(t, rec, http.StatusUnauthorized, "invalid_password")
+			if c := sessionCookie(rec); c != nil {
+				t.Errorf("session cookie set: %v", c)
+			}
+		})
+	}
+}
+
+func TestLoginLimit(t *testing.T) {
+	h := newAPI(&fakeStore{})
+	for range 5 {
+		serve(t, h, http.MethodPost, "/api/v1/auth/login", loginBody("wrong"))
+	}
+
+	// Even the right password waits once the attempts are used up
+	rec := serve(t, h, http.MethodPost, "/api/v1/auth/login", loginBody(password))
+
+	wantProblem(t, rec, http.StatusTooManyRequests, "too_many_attempts")
+	if wait, err := strconv.Atoi(rec.Header().Get("Retry-After")); err != nil || wait < 1 || wait > 15 {
+		t.Errorf("Retry-After = %q, want 1 to 15 seconds", rec.Header().Get("Retry-After"))
+	}
+}
+
+func TestLogout(t *testing.T) {
+	sessions := memstore.NewWithCleanupInterval(0)
+	h := httpapi.NewAPI(&fakeStore{}, sessions, password, func() time.Time { return now })
+	cookie := sessionCookie(serve(t, h, http.MethodPost, "/api/v1/auth/login", loginBody(password)))
+	if cookie == nil {
+		t.Fatal("login set no session cookie")
+	}
+
+	rec := serve(t, h, http.MethodPost, "/api/v1/auth/logout", "", cookie)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusNoContent, rec.Body)
+	}
+	if _, found, _ := sessions.Find(cookie.Value); found {
+		t.Error("session still stored after logout")
+	}
+	if c := sessionCookie(rec); c == nil || c.MaxAge >= 0 {
+		t.Errorf("session cookie not cleared: %v", c)
+	}
+}
