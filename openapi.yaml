@@ -4,6 +4,8 @@ info:
   version: 0.1.0
 servers:
   - url: /api/v1
+security:
+  - session: []
 paths:
   /applications:
     get:
@@ -210,6 +212,7 @@ paths:
     post:
       operationId: login
       summary: Log in with the password and start a session
+      security: []
       requestBody:
         required: true
         content:
@@ -404,3 +407,9 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: amnova_session
+      description: The session cookie that a login sets

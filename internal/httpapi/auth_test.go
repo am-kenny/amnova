@@ -5,12 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
-	"time"
-
-	"github.com/alexedwards/scs/v2/memstore"
-
-	"github.com/am-kenny/amnova/internal/httpapi"
 )
 
 // loginBody is the JSON body of a login with the password
@@ -28,8 +24,19 @@ func sessionCookie(rec *httptest.ResponseRecorder) *http.Cookie {
 	return nil
 }
 
+// login logs in to h and returns the session cookie
+func login(t *testing.T, h http.Handler) *http.Cookie {
+	t.Helper()
+	rec := serve(t, h, http.MethodPost, "/api/v1/auth/login", loginBody(password))
+	c := sessionCookie(rec)
+	if rec.Code != http.StatusNoContent || c == nil {
+		t.Fatalf("login: status %d, cookie %v: %s", rec.Code, c, rec.Body)
+	}
+	return c
+}
+
 func TestLogin(t *testing.T) {
-	rec := do(t, &fakeStore{}, http.MethodPost, "/api/v1/auth/login", loginBody(password))
+	rec := serve(t, newAPI(&fakeStore{}), http.MethodPost, "/api/v1/auth/login", loginBody(password))
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusNoContent, rec.Body)
@@ -42,7 +49,7 @@ func TestLogin(t *testing.T) {
 func TestLoginWrongPassword(t *testing.T) {
 	for _, pw := range []string{"wrong", ""} {
 		t.Run(strconv.Quote(pw), func(t *testing.T) {
-			rec := do(t, &fakeStore{}, http.MethodPost, "/api/v1/auth/login", loginBody(pw))
+			rec := serve(t, newAPI(&fakeStore{}), http.MethodPost, "/api/v1/auth/login", loginBody(pw))
 
 			wantProblem(t, rec, http.StatusUnauthorized, "invalid_password")
 			if c := sessionCookie(rec); c != nil {
@@ -68,22 +75,66 @@ func TestLoginLimit(t *testing.T) {
 }
 
 func TestLogout(t *testing.T) {
-	sessions := memstore.NewWithCleanupInterval(0)
-	h := httpapi.NewAPI(&fakeStore{}, sessions, password, func() time.Time { return now })
-	cookie := sessionCookie(serve(t, h, http.MethodPost, "/api/v1/auth/login", loginBody(password)))
-	if cookie == nil {
-		t.Fatal("login set no session cookie")
-	}
+	h := newAPI(&fakeStore{})
+	cookie := login(t, h)
 
 	rec := serve(t, h, http.MethodPost, "/api/v1/auth/logout", "", cookie)
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusNoContent, rec.Body)
 	}
-	if _, found, _ := sessions.Find(cookie.Value); found {
-		t.Error("session still stored after logout")
-	}
 	if c := sessionCookie(rec); c == nil || c.MaxAge >= 0 {
 		t.Errorf("session cookie not cleared: %v", c)
+	}
+
+	// The old cookie no longer opens the API
+	rec = serve(t, h, http.MethodGet, "/api/v1/applications", "", cookie)
+
+	wantProblem(t, rec, http.StatusUnauthorized, "unauthorized")
+}
+
+func TestLoginRequired(t *testing.T) {
+	tests := []struct {
+		name, method, path string
+	}{
+		{"read", http.MethodGet, "/api/v1/applications"},
+		{"logout", http.MethodPost, "/api/v1/auth/logout"},
+		{"unknown path", http.MethodGet, "/api/v1/jobs"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := serve(t, newAPI(&fakeStore{}), tt.method, tt.path, "")
+
+			wantProblem(t, rec, http.StatusUnauthorized, "unauthorized")
+		})
+	}
+}
+
+func TestCrossOrigin(t *testing.T) {
+	tests := []struct {
+		name, header, value string
+		allowed             bool
+	}{
+		{"same origin", "Sec-Fetch-Site", "same-origin", true},
+		{"another site", "Sec-Fetch-Site", "cross-site", false},
+		{"sibling subdomain", "Sec-Fetch-Site", "same-site", false},
+		{"another origin from an older browser", "Origin", "https://evil.example", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(loginBody(password)))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set(tt.header, tt.value)
+			newAPI(&fakeStore{}).ServeHTTP(rec, req)
+
+			if !tt.allowed {
+				wantProblem(t, rec, http.StatusForbidden, "cross_origin")
+				return
+			}
+			if rec.Code != http.StatusNoContent {
+				t.Errorf("status = %d, want %d: %s", rec.Code, http.StatusNoContent, rec.Body)
+			}
+		})
 	}
 }

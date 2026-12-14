@@ -55,6 +55,16 @@ func handlePanic(w http.ResponseWriter, r *http.Request) {
 	writeProblem(w, http.StatusInternalServerError, "internal_error", "Something went wrong")
 }
 
+// rejectCrossOrigin answers 403 to a change that a browser sends from another site.
+func rejectCrossOrigin(next http.Handler) http.Handler {
+	cop := http.NewCrossOriginProtection()
+	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeProblem(w, http.StatusForbidden, "cross_origin", "Changes from another site are not allowed")
+	}))
+
+	return cop.Handler(next)
+}
+
 // statusRecorder remembers the status code a handler writes.
 type statusRecorder struct {
 	http.ResponseWriter
