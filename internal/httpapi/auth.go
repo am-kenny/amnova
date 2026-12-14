@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"fmt"
 	"math"
+	"net/http"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -15,6 +16,8 @@ import (
 
 // sessionAuthenticated is the session key for a successful login.
 const sessionAuthenticated = "authenticated"
+
+const loginPath = basePath + "/auth/login"
 
 // newLoginLimiter allows 5 login attempts in a row, then one every 15 seconds.
 func newLoginLimiter() *rate.Limiter {
@@ -57,4 +60,16 @@ func (a *api) Logout(ctx context.Context, _ oapi.LogoutRequestObject) (oapi.Logo
 	}
 
 	return oapi.Logout204Response{}, nil
+}
+
+// requireLogin answers 401 to every request without a logged-in session, except the login path.
+func (a *api) requireLogin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != loginPath && !a.sessions.GetBool(r.Context(), sessionAuthenticated) {
+			writeProblem(w, http.StatusUnauthorized, "unauthorized", "Log in to continue")
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }

@@ -11,6 +11,8 @@ import (
 	"github.com/am-kenny/amnova/internal/httpapi/oapi"
 )
 
+const basePath = "/api/v1"
+
 // Store is what the API needs from storage.
 type Store interface {
 	ApplicationStore
@@ -49,12 +51,12 @@ func NewAPI(store Store, sessions scs.Store, password string, now func() time.Ti
 	})
 
 	handler := oapi.HandlerWithOptions(strict, oapi.StdHTTPServerOptions{
-		BaseURL:          "/api/v1",
+		BaseURL:          basePath,
 		BaseRouter:       mux,
 		ErrorHandlerFunc: badRequest,
 	})
 
-	return logRequests(recoverPanics(sm.LoadAndSave(handler)))
+	return logRequests(recoverPanics(rejectCrossOrigin(sm.LoadAndSave(a.requireLogin(handler)))))
 }
 
 // newSessionManager returns the session manager of the API.

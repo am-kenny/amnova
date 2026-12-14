@@ -68,10 +68,11 @@ func serve(t *testing.T, h http.Handler, method, path, body string, cookies ...*
 	return rec
 }
 
-// do sends one request to a new API and returns the response
+// do logs in to a new API, sends one request and returns the response
 func do(t *testing.T, store httpapi.Store, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	return serve(t, newAPI(store), method, path, body)
+	h := newAPI(store)
+	return serve(t, h, method, path, body, login(t, h))
 }
 
 // decode reads the JSON body into v, checking the content type first
