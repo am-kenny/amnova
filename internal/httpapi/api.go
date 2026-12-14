@@ -20,22 +20,22 @@ type Store interface {
 
 // api implements the operations in openapi.yaml.
 type api struct {
-	store    Store
-	sessions *scs.SessionManager
+	store        Store
+	sessions     *scs.SessionManager
 	passwordHash [sha256.Size]byte
-	logins   *rate.Limiter
-	now      func() time.Time
+	logins       *rate.Limiter
+	now          func() time.Time
 }
 
 // NewAPI returns the API routes under /api/v1.
 func NewAPI(store Store, sessions scs.Store, password string, now func() time.Time) http.Handler {
 	sm := newSessionManager(sessions)
 	a := &api{
-		store:    store,
-		sessions: sm,
+		store:        store,
+		sessions:     sm,
 		passwordHash: sha256.Sum256([]byte(password)),
-		logins:   newLoginLimiter(),
-		now:      now,
+		logins:       newLoginLimiter(),
+		now:          now,
 	}
 	strict := oapi.NewStrictHandlerWithOptions(a, nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
