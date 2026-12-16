@@ -64,6 +64,17 @@ jobs:
       - name: Test
         run: go test --race ./...
 
+  vulncheck:
+    name: Vulnerabilities
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: govulncheck
+        uses: golang/govulncheck-action@v1
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
   web:
     name: Web
     runs-on: ubuntu-latest
