@@ -16,12 +16,10 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// NewHandler returns the probe routes
+// Register adds the probe routes to mux
 // /livez answers 200 while the process is able to serve requests.
 // /readyz answers 200 while db answers its Ping, 503 otherwise.
-func NewHandler(db Pinger) http.Handler {
-	mux := http.NewServeMux()
-
+func Register(mux *http.ServeMux, db Pinger) {
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) {
 		respond(w, http.StatusOK, "ok")
 	})
@@ -38,8 +36,6 @@ func NewHandler(db Pinger) http.Handler {
 
 		respond(w, http.StatusOK, "ok")
 	})
-
-	return mux
 }
 
 func respond(w http.ResponseWriter, status int, body string) {
