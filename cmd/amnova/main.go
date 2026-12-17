@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/alexedwards/scs/v2"
+
 	"github.com/am-kenny/amnova/internal/config"
 	"github.com/am-kenny/amnova/internal/health"
 	"github.com/am-kenny/amnova/internal/httpapi"
