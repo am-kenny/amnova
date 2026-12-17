@@ -50,7 +50,7 @@ func main() {
 	defer sessions.StopCleanup()
 
 	mux := http.NewServeMux()
-	mux.Handle("/", health.NewHandler(st))
+	health.Register(mux, st)
 	mux.Handle("/api/", httpapi.NewAPI(st, sessions, cfg.Auth.Password, time.Now))
 
 	srv, err := httpapi.Listen(cfg.Server.ListenAddr, mux)

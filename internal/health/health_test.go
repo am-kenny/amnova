@@ -21,10 +21,13 @@ var (
 	unhealthy = pingerFunc(func(context.Context) error { return errors.New("database is unavailable") })
 )
 
-// serve sends one request to the probe routes and returns the recorded response
+// serve sends one request to a mux with only the probe routes and returns the recorded response
 func serve(db health.Pinger, method, path string) *httptest.ResponseRecorder {
+	mux := http.NewServeMux()
+	health.Register(mux, db)
+
 	rec := httptest.NewRecorder()
-	health.NewHandler(db).ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
 	return rec
 }
 
