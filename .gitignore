@@ -34,3 +34,5 @@ go.work.sum
 
 # Project
 data/
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep

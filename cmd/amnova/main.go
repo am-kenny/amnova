@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -9,10 +10,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/alexedwards/scs/v2"
+
 	"github.com/am-kenny/amnova/internal/config"
 	"github.com/am-kenny/amnova/internal/health"
 	"github.com/am-kenny/amnova/internal/httpapi"
 	"github.com/am-kenny/amnova/internal/store"
+	"github.com/am-kenny/amnova/internal/webui"
 )
 
 func main() {
@@ -49,11 +53,9 @@ func main() {
 	sessions := st.Sessions()
 	defer sessions.StopCleanup()
 
-	mux := http.NewServeMux()
-	health.Register(mux, st)
-	mux.Handle("/api/", httpapi.NewAPI(st, sessions, cfg.Auth.Password, time.Now))
+	router := newRouter(st, sessions, cfg.Auth.Password, webui.Files())
 
-	srv, err := httpapi.Listen(cfg.Server.ListenAddr, mux)
+	srv, err := httpapi.Listen(cfg.Server.ListenAddr, router)
 	if err != nil {
 		slog.Error("server init failed", "err", err)
 		os.Exit(1)
@@ -70,4 +72,13 @@ func main() {
 
 func newLogger(level slog.Level) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+}
+
+// newRouter routes the probes, the API and the web app
+func newRouter(st *store.Store, sessions scs.Store, password string, ui fs.FS) http.Handler {
+	mux := http.NewServeMux()
+	health.Register(mux, st)
+	mux.Handle("/api/", httpapi.NewAPI(st, sessions, password, time.Now))
+	mux.Handle("/", webui.Handler(ui))
+	return mux
 }
