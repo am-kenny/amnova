@@ -1,19 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { api, ProblemError } from '../api/client.ts'
-import { setLoggedIn } from './session.ts'
 
 function LogoutButton() {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const mutation = useMutation({
     mutationFn: async () => {
       const { error } = await api.POST('/auth/logout')
       if (error) throw new ProblemError(error)
     },
-    onSuccess: () => {
-      setLoggedIn(false)
+    onSuccess: async () => {
       // Drop the loaded data
       queryClient.clear()
+      await navigate({ to: '/login' })
     },
   })
 
