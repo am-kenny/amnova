@@ -247,6 +247,17 @@ paths:
           description: Logged out.
         default:
           $ref: "#/components/responses/Problem"
+  /auth/session:
+    get:
+      operationId: getSession
+      summary: Check that the request has a logged-in session
+      responses:
+        "204":
+          description: Logged in.
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   schemas:
     Status:

@@ -93,12 +93,24 @@ func TestLogout(t *testing.T) {
 	wantProblem(t, rec, http.StatusUnauthorized, "unauthorized")
 }
 
+func TestSession(t *testing.T) {
+	h := newAPI(&fakeStore{})
+	cookie := login(t, h)
+
+	rec := serve(t, h, http.MethodGet, "/api/v1/auth/session", "", cookie)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusNoContent, rec.Body)
+	}
+}
+
 func TestLoginRequired(t *testing.T) {
 	tests := []struct {
 		name, method, path string
 	}{
 		{"read", http.MethodGet, "/api/v1/applications"},
 		{"logout", http.MethodPost, "/api/v1/auth/logout"},
+		{"session", http.MethodGet, "/api/v1/auth/session"},
 		{"unknown path", http.MethodGet, "/api/v1/jobs"},
 	}
 	for _, tt := range tests {
