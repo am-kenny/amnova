@@ -1,4 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { api } from '../api/client.ts'
 import LoginForm from '../auth/LoginForm.tsx'
 
 type LoginSearch = {
@@ -10,6 +11,11 @@ export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     redirect: isLocalPath(search.redirect) ? search.redirect : undefined,
   }),
+  // Redirect if already logged in
+  beforeLoad: async ({ search }) => {
+    const { response } = await api.GET('/auth/session')
+    if (response.ok) throw redirect({ href: search.redirect ?? '/' })
+  },
   component: LoginPage,
 })
 
@@ -19,6 +25,6 @@ function isLocalPath(value: unknown): value is string {
 }
 
 function LoginPage() {
-  const { redirect } = Route.useSearch()
-  return <LoginForm redirect={redirect ?? '/'} />
+  const search = Route.useSearch()
+  return <LoginForm redirect={search.redirect ?? '/'} />
 }
