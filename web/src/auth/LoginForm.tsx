@@ -1,7 +1,8 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import type { SubmitEvent } from 'react'
 import { api, ProblemError } from '../api/client.ts'
+import { sessionQuery } from './sessionQuery.ts'
 
 type LoginFormProps = {
   redirect: string
@@ -9,12 +10,16 @@ type LoginFormProps = {
 
 function LoginForm({ redirect }: LoginFormProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: async (password: string) => {
       const { error } = await api.POST('/auth/login', { body: { password } })
       if (error) throw new ProblemError(error)
     },
-    onSuccess: () => router.history.push(redirect),
+    onSuccess: () => {
+      queryClient.setQueryData(sessionQuery.queryKey, true)
+      router.history.push(redirect)
+    },
   })
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {

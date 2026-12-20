@@ -1,6 +1,19 @@
-import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
+import type { QueryClient } from '@tanstack/react-query'
+import { createRootRouteWithContext, Link, Outlet, redirect } from '@tanstack/react-router'
+import { sessionQuery } from '../auth/sessionQuery.ts'
 
-export const Route = createRootRoute({
+type RouterContext = {
+  queryClient: QueryClient
+}
+
+export const Route = createRootRouteWithContext<RouterContext>()({
+  // Every page except /login needs a session
+  beforeLoad: async ({ context, location }) => {
+    if (location.pathname === '/login') return
+
+    const loggedIn = await context.queryClient.query(sessionQuery)
+    if (!loggedIn) throw redirect({ to: '/login', search: { redirect: location.href } })
+  },
   component: Outlet,
   notFoundComponent: NotFound,
 })

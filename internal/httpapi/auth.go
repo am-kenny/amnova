@@ -62,6 +62,11 @@ func (a *api) Logout(ctx context.Context, _ oapi.LogoutRequestObject) (oapi.Logo
 	return oapi.Logout204Response{}, nil
 }
 
+// GetSession answers 204. Without a session requireLogin answers 401.
+func (a *api) GetSession(_ context.Context, _ oapi.GetSessionRequestObject) (oapi.GetSessionResponseObject, error) {
+	return oapi.GetSession204Response{}, nil
+}
+
 // requireLogin answers 401 to every request without a logged-in session, except the login path.
 func (a *api) requireLogin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

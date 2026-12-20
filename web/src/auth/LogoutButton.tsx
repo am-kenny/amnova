@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { api, ProblemError } from '../api/client.ts'
+import { sessionQuery } from './sessionQuery.ts'
 
 function LogoutButton() {
   const queryClient = useQueryClient()
@@ -14,6 +15,7 @@ function LogoutButton() {
     onSuccess: async () => {
       // Drop the loaded data
       queryClient.clear()
+      queryClient.setQueryData(sessionQuery.queryKey, false)
       await navigate({ to: '/login' })
     },
   })

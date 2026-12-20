@@ -1,13 +1,17 @@
 import { api } from '../api/client.ts'
+import { queryClient } from '../queryClient.ts'
 import { router } from '../router.ts'
+import { sessionQuery } from './sessionQuery.ts'
 
 api.use({
-  onResponse({ response }) {
+  onResponse({ request, response }) {
     if (response.status !== 401) return
 
-    const { pathname, href } = router.state.location
-    if (pathname === '/login') return
+    // These answer 401 while logging in, not because a session ended
+    const { pathname: apiPath } = new URL(request.url)
+    if (apiPath.endsWith('/auth/login') || apiPath.endsWith('/auth/session')) return
 
-    void router.navigate({ to: '/login', search: { redirect: href } })
+    queryClient.setQueryData(sessionQuery.queryKey, false)
+    void router.invalidate()
   },
 })
