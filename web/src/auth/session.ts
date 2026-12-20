@@ -12,10 +12,6 @@ api.use({
     if (apiPath.endsWith('/auth/login') || apiPath.endsWith('/auth/session')) return
 
     queryClient.setQueryData(sessionQuery.queryKey, false)
-
-    const { pathname, href } = router.state.location
-    if (pathname === '/login') return
-
-    void router.navigate({ to: '/login', search: { redirect: href } })
+    void router.invalidate()
   },
 })
