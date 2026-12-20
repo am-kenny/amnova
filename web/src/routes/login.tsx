@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { api } from '../api/client.ts'
 import LoginForm from '../auth/LoginForm.tsx'
+import { sessionQuery } from '../auth/sessionQuery.ts'
 
 type LoginSearch = {
   // Page to open after logging in
@@ -12,9 +12,9 @@ export const Route = createFileRoute('/login')({
     redirect: isLocalPath(search.redirect) ? search.redirect : undefined,
   }),
   // Redirect if already logged in
-  beforeLoad: async ({ search }) => {
-    const { response } = await api.GET('/auth/session')
-    if (response.ok) throw redirect({ href: search.redirect ?? '/' })
+  beforeLoad: async ({ context, search }) => {
+    const loggedIn = await context.queryClient.query(sessionQuery)
+    if (loggedIn) throw redirect({ href: search.redirect ?? '/' })
   },
   component: LoginPage,
 })
