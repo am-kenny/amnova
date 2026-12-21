@@ -19,9 +19,12 @@ import (
 	"github.com/am-kenny/amnova/internal/webui"
 )
 
+var version = "dev"
+
 func main() {
 	// Log as JSON from the start
 	slog.SetDefault(newLogger(slog.LevelInfo))
+	slog.Info("Starting AmNova", "version", version)
 
 	cfg, err := config.Load()
 	if err != nil {
