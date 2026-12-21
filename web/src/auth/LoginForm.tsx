@@ -4,11 +4,7 @@ import type { SubmitEvent } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import { sessionQuery } from './sessionQuery.ts'
 
-type LoginFormProps = {
-  redirect: string
-}
-
-function LoginForm({ redirect }: LoginFormProps) {
+function LoginForm() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const mutation = useMutation({
@@ -16,9 +12,9 @@ function LoginForm({ redirect }: LoginFormProps) {
       const { error } = await api.POST('/auth/login', { body: { password } })
       if (error) throw new ProblemError(error)
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.setQueryData(sessionQuery.queryKey, true)
-      router.history.push(redirect)
+      await router.invalidate()
     },
   })
 
