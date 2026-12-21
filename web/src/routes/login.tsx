@@ -16,15 +16,10 @@ export const Route = createFileRoute('/login')({
     const loggedIn = await context.queryClient.query(sessionQuery)
     if (loggedIn) throw redirect({ href: search.redirect ?? '/' })
   },
-  component: LoginPage,
+  component: LoginForm,
 })
 
 // isLocalPath accepts only paths on this site
 function isLocalPath(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')
-}
-
-function LoginPage() {
-  const search = Route.useSearch()
-  return <LoginForm redirect={search.redirect ?? '/'} />
 }
