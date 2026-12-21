@@ -1,0 +1,15 @@
+services:
+  amnova:
+    image: ghcr.io/am-kenny/amnova:latest
+    restart: unless-stopped
+    env_file: .env
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "8080:8080"
+    volumes:
+      - amnova-data:/app/data
+
+volumes:
+  amnova-data:
