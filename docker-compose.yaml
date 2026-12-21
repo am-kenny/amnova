@@ -1,6 +1,6 @@
 services:
   amnova:
-    image: ghcr.io/am-kenny/amnova:latest
+    image: ghcr.io/am-kenny/amnova:edge
     restart: unless-stopped
     env_file: .env
     read_only: true
