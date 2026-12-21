@@ -114,7 +114,7 @@ jobs:
 
   docker:
     name: Docker
-    needs: [lint, test, web]
+    needs: [lint, test, vulncheck, web]
     runs-on: ubuntu-latest
 
     permissions:
