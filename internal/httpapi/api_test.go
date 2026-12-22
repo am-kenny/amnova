@@ -34,6 +34,7 @@ type fakeStore struct {
 	apps      []domain.Application
 	companies []domain.Company
 	postings  []domain.Posting
+	people    []domain.Person
 }
 
 // failingStore fails to list applications

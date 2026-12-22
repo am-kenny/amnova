@@ -18,6 +18,7 @@ type Store interface {
 	ApplicationStore
 	CompanyStore
 	PostingStore
+	PersonStore
 }
 
 // api implements the operations in openapi.yaml.
