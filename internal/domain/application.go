@@ -57,7 +57,7 @@ func (in ApplicationInput) Validate(now time.Time) (ApplicationInput, error) {
 		link = strings.TrimSpace(link)
 		field := "postings." + strconv.Itoa(i) + ".url"
 
-		if problem := checkPostingURL(link); problem != "" {
+		if problem := checkURL(link); problem != "" {
 			errs[field] = problem
 		} else if seen[link] {
 			errs[field] = "duplicate"

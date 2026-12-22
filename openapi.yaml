@@ -208,6 +208,99 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /people:
+    get:
+      operationId: listPeople
+      summary: List people, sorted by name
+      responses:
+        "200":
+          description: All people
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Person"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createPerson
+      summary: Add a person
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonInput"
+      responses:
+        "201":
+          description: The person was added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /people/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      operationId: getPerson
+      summary: Get a person
+      responses:
+        "200":
+          description: The person
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updatePerson
+      summary: Replace every field of a person
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonInput"
+      responses:
+        "200":
+          description: The person was updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deletePerson
+      summary: Delete a person
+      responses:
+        "204":
+          description: The person was deleted
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /auth/login:
     post:
       operationId: login
@@ -390,6 +483,52 @@ components:
         url:
           type: string
           description: An absolute http or https URL, unique within the application.
+    PersonInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        company_id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          description: Must be unique, ignoring case.
+        phone:
+          type: string
+        linkedin_url:
+          type: string
+          description: Must be unique, ignoring case.
+        notes:
+          type: string
+        is_referrer:
+          type: boolean
+          description: Defaults to false.
+    Person:
+      type: object
+      required: [id, name, is_referrer, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        company:
+          $ref: "#/components/schemas/CompanyRef"
+        email:
+          type: string
+        phone:
+          type: string
+        linkedin_url:
+          type: string
+        notes:
+          type: string
+        is_referrer:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
     LoginInput:
       type: object
       required: [password]
