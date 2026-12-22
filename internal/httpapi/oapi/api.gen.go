@@ -152,22 +152,21 @@ type Person struct {
 	Phone       *string     `json:"phone,omitempty"`
 }
 
-// PersonInput Every field of a person. A field left out or empty is cleared.
+// PersonInput defines model for PersonInput.
 type PersonInput struct {
-	// CompanyId The company the person works at now.
-	CompanyId *int64 `json:"company_id"`
+	CompanyId *int64 `json:"company_id,omitempty"`
 
-	// Email Unique across people, stored in lower case.
-	Email *string `json:"email"`
+	// Email Must be unique, ignoring case.
+	Email *string `json:"email,omitempty"`
 
-	// IsReferrer The person agreed to refer you at their company. Defaults to false.
+	// IsReferrer Defaults to false.
 	IsReferrer *bool `json:"is_referrer,omitempty"`
 
-	// LinkedinUrl A linkedin.com URL, unique across people.
-	LinkedinUrl *string `json:"linkedin_url"`
+	// LinkedinUrl Must be unique, ignoring case.
+	LinkedinUrl *string `json:"linkedin_url,omitempty"`
 	Name        string  `json:"name"`
-	Notes       *string `json:"notes"`
-	Phone       *string `json:"phone"`
+	Notes       *string `json:"notes,omitempty"`
+	Phone       *string `json:"phone,omitempty"`
 }
 
 // Posting defines model for Posting.
