@@ -31,7 +31,7 @@ func (in PersonInput) Validate() (PersonInput, error) {
 		CompanyID:   in.CompanyID,
 		Email:       strings.ToLower(strings.TrimSpace(in.Email)),
 		Phone:       strings.TrimSpace(in.Phone),
-		LinkedInURL: strings.TrimSpace(in.LinkedInURL),
+		LinkedInURL: strings.ToLower(strings.TrimSpace(in.LinkedInURL)),
 		Notes:       strings.TrimSpace(in.Notes),
 		IsReferrer:  in.IsReferrer,
 	}

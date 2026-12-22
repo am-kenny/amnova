@@ -22,7 +22,7 @@ func TestValidatePerson(t *testing.T) {
 				CompanyID:   new(int64(3)),
 				Email:       " Jane.Doe@Example.com ",
 				Phone:       " +49 30 1234567 ",
-				LinkedInURL: " https://www.linkedin.com/in/jane-doe ",
+				LinkedInURL: " https://www.LinkedIn.com/in/Jane-Doe ",
 				Notes:       "\nMet at a meetup\n",
 				IsReferrer:  true,
 			},
@@ -39,7 +39,7 @@ func TestValidatePerson(t *testing.T) {
 		{
 			"LinkedIn country subdomain",
 			domain.PersonInput{Name: "Jane Doe", LinkedInURL: "https://de.LinkedIn.com/in/jane-doe"},
-			domain.PersonInput{Name: "Jane Doe", LinkedInURL: "https://de.LinkedIn.com/in/jane-doe"},
+			domain.PersonInput{Name: "Jane Doe", LinkedInURL: "https://de.linkedin.com/in/jane-doe"},
 		},
 		{
 			// Blank fields stay empty, so they are stored as NULL and do not clash in the unique indexes
