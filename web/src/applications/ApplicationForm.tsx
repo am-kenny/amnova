@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
-import CompanyField from './CompanyField.tsx'
+import CompanyField from '../companies/CompanyField.tsx'
 import { localDate, startOfDay } from './dates.ts'
 
 type ApplicationInput = components['schemas']['ApplicationInput']
