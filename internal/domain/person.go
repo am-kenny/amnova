@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// ErrPostingExists is returned on duplicate url or email.
+// ErrPersonExists is returned on duplicate url or email.
 var ErrPersonExists = errors.New("person already exists")
 
 // PersonInput is the data entered for a person. An empty string means the field is not set.

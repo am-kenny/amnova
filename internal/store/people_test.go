@@ -157,10 +157,10 @@ func TestPersonNotFound(t *testing.T) {
 	s := mustMigrate(t)
 
 	_, getErr := s.GetPerson(t.Context(), 42)
-	_, replaceErr := s.UpdatePerson(t.Context(), 42, domain.PersonInput{Name: "Jane Doe"}, created)
+	_, updateErr := s.UpdatePerson(t.Context(), 42, domain.PersonInput{Name: "Jane Doe"}, created)
 	deleteErr := s.DeletePerson(t.Context(), 42)
 
-	for name, err := range map[string]error{"GetPerson": getErr, "UpdatePerson": replaceErr, "DeletePerson": deleteErr} {
+	for name, err := range map[string]error{"GetPerson": getErr, "UpdatePerson": updateErr, "DeletePerson": deleteErr} {
 		if !errors.Is(err, domain.ErrNotFound) {
 			t.Errorf("%s error = %v, want ErrNotFound", name, err)
 		}
