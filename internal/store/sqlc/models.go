@@ -25,6 +25,19 @@ type Company struct {
 	UpdatedAt string
 }
 
+type Person struct {
+	ID          int64
+	Name        string
+	CompanyID   sql.NullInt64
+	Email       sql.NullString
+	Phone       sql.NullString
+	LinkedinUrl sql.NullString
+	Notes       sql.NullString
+	IsReferrer  bool
+	CreatedAt   string
+	UpdatedAt   string
+}
+
 type Posting struct {
 	ID            int64
 	ApplicationID sql.NullInt64
