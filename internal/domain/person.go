@@ -1,9 +1,14 @@
 package domain
 
 import (
+	"errors"
 	"net/url"
 	"strings"
+	"time"
 )
+
+// ErrPostingExists is returned on duplicate url or email.
+var ErrPersonExists = errors.New("person already exists")
 
 // PersonInput is the data entered for a person. An empty string means the field is not set.
 type PersonInput struct {
@@ -59,4 +64,17 @@ func isLinkedIn(s string) bool {
 
 	host := strings.ToLower(u.Hostname())
 	return host == "linkedin.com" || strings.HasSuffix(host, ".linkedin.com")
+}
+
+// Person is a stored person.
+type Person struct {
+	ID          int64
+	Name        string
+	Company     *CompanyRef
+	Email       string
+	Phone       string
+	LinkedInURL string
+	Notes       string
+	IsReferrer  bool
+	CreatedAt   time.Time
 }
