@@ -2,7 +2,6 @@ package domain
 
 import (
 	"errors"
-	"net/url"
 	"strings"
 	"time"
 )
@@ -30,7 +29,7 @@ func (in PostingInput) Validate() (PostingInput, error) {
 		errs["application_id"] = "required"
 	}
 
-	if problem := checkPostingURL(out.URL); problem != "" {
+	if problem := checkURL(out.URL); problem != "" {
 		errs["url"] = problem
 	}
 
@@ -39,20 +38,6 @@ func (in PostingInput) Validate() (PostingInput, error) {
 	}
 
 	return out, nil
-}
-
-// checkPostingURL returns what is wrong with a posting URL, or "" if it is valid.
-func checkPostingURL(s string) string {
-	if s == "" {
-		return "required"
-	}
-
-	u, err := url.Parse(s)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "must be an http or https URL"
-	}
-
-	return ""
 }
 
 // Posting is a job ad at one URL.
