@@ -26,8 +26,8 @@ function companyOptions(companies: Company[], text: string): Option[] {
 
 // CompanyField finds a company while typing or adds a new one, and submits
 // the picked company's id as company_id, empty until one is picked.
-function CompanyField({ company, error }: { company?: CompanyRef; error?: string }) {
-  const id = useId()
+// An optional field also clears the company when it is left empty.
+function CompanyField({ company, error, optional }: { company?: CompanyRef; error?: string; optional?: boolean }) {  const id = useId()
   const queryClient = useQueryClient()
   const companies = useCompanies()
   const [picked, setPicked] = useState(company)
@@ -108,10 +108,14 @@ function CompanyField({ company, error }: { company?: CompanyRef; error?: string
     }
   }
 
-  // Leaving the field without picking shows the picked company again
+  // Leaving the field without picking shows the picked company again, unless an optional field is left empty
   function handleBlur() {
     setOpen(false)
-    setText(picked?.name ?? '')
+    if (optional && text.trim() === '') {
+      setPicked(undefined)
+    } else {
+      setText(picked?.name ?? '')
+    }
   }
 
   return (
