@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 
+type Person = components['schemas']['Person']
 type PersonInput = components['schemas']['PersonInput']
 
 // usePeople loads all people, sorted by name.
@@ -31,5 +32,20 @@ export function useSavePerson(id?: number) {
     },
 
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['people'] }),
+  })
+}
+
+// useDeletePerson deletes a person and removes them from the cached list.
+export function useDeletePerson() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await api.DELETE('/people/{id}', { params: { path: { id } } })
+      if (error) throw new ProblemError(error)
+    },
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<Person[]>(['people'], (people) => people?.filter((p) => p.id !== id))
+    },
   })
 }
