@@ -1,6 +1,9 @@
 package store
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 const ts = "2026-11-23T10:00:00Z"
 
@@ -14,6 +17,45 @@ func mustMigrate(t *testing.T) *Store {
 	}
 
 	return s
+}
+
+func TestMigrateSavesSnapshot(t *testing.T) {
+	s, dir := mustOpen(t)
+
+	p, err := s.migrator()
+	if err != nil {
+		t.Fatalf("migrator: %v", err)
+	}
+	if _, err := p.UpTo(t.Context(), 1); err != nil {
+		t.Fatalf("migrate to version 1: %v", err)
+	}
+
+	// Left by an earlier attempt, must be replaced
+	if err := s.snapshot(t.Context(), 1); err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+
+	_, err = s.db.ExecContext(t.Context(),
+		"INSERT INTO companies (name, created_at, updated_at) VALUES ('Acme', ?, ?)", ts, ts,
+	)
+	if err != nil {
+		t.Fatalf("insert company: %v", err)
+	}
+
+	if err := s.Migrate(t.Context()); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+
+	_, err = s.db.ExecContext(t.Context(), "ATTACH ? AS snapshot", filepath.Join(dir, "amnova-v1.db"))
+	if err != nil {
+		t.Fatalf("open snapshot: %v", err)
+	}
+
+	var name string
+	err = s.db.QueryRowContext(t.Context(), "SELECT name FROM snapshot.companies").Scan(&name)
+	if err != nil || name != "Acme" {
+		t.Errorf("company in snapshot = %q, %v, want Acme", name, err)
+	}
 }
 
 func TestMigrateTwice(t *testing.T) {
