@@ -21,7 +21,8 @@ var dsnParams = url.Values{
 }.Encode()
 
 type Store struct {
-	db *sql.DB
+	db  *sql.DB
+	dir string
 }
 
 // Open creates a directory if it does not exist and opens the database inside it.
@@ -38,7 +39,7 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	// SQLite allows one writer at a time.
 	db.SetMaxOpenConns(1)
 
-	s := &Store{db: db}
+	s := &Store{db: db, dir: dir}
 	if err := s.Ping(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
