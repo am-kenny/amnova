@@ -11,21 +11,24 @@ import (
 )
 
 const getApplication = `-- name: GetApplication :one
-SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
+SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.referred_by, p.name AS referred_by_name, a.created_at, a.updated_at
 FROM applications a
 JOIN companies c ON c.id = a.company_id
+LEFT JOIN people p ON p.id = a.referred_by
 WHERE a.id = ?
 `
 
 type GetApplicationRow struct {
-	ID          int64
-	CompanyID   int64
-	CompanyName string
-	Role        string
-	Status      string
-	AppliedAt   sql.NullString
-	CreatedAt   string
-	UpdatedAt   string
+	ID             int64
+	CompanyID      int64
+	CompanyName    string
+	Role           string
+	Status         string
+	AppliedAt      sql.NullString
+	ReferredBy     sql.NullInt64
+	ReferredByName sql.NullString
+	CreatedAt      string
+	UpdatedAt      string
 }
 
 func (q *Queries) GetApplication(ctx context.Context, id int64) (GetApplicationRow, error) {
@@ -38,6 +41,8 @@ func (q *Queries) GetApplication(ctx context.Context, id int64) (GetApplicationR
 		&i.Role,
 		&i.Status,
 		&i.AppliedAt,
+		&i.ReferredBy,
+		&i.ReferredByName,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -45,18 +50,19 @@ func (q *Queries) GetApplication(ctx context.Context, id int64) (GetApplicationR
 }
 
 const insertApplication = `-- name: InsertApplication :one
-INSERT INTO applications (company_id, role, status, applied_at, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?)
-RETURNING id, company_id, role, status, applied_at, created_at, updated_at
+INSERT INTO applications (company_id, role, status, applied_at, referred_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+RETURNING id, company_id, role, status, applied_at, created_at, updated_at, referred_by
 `
 
 type InsertApplicationParams struct {
-	CompanyID int64
-	Role      string
-	Status    string
-	AppliedAt sql.NullString
-	CreatedAt string
-	UpdatedAt string
+	CompanyID  int64
+	Role       string
+	Status     string
+	AppliedAt  sql.NullString
+	ReferredBy sql.NullInt64
+	CreatedAt  string
+	UpdatedAt  string
 }
 
 func (q *Queries) InsertApplication(ctx context.Context, arg InsertApplicationParams) (Application, error) {
@@ -65,6 +71,7 @@ func (q *Queries) InsertApplication(ctx context.Context, arg InsertApplicationPa
 		arg.Role,
 		arg.Status,
 		arg.AppliedAt,
+		arg.ReferredBy,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -77,26 +84,30 @@ func (q *Queries) InsertApplication(ctx context.Context, arg InsertApplicationPa
 		&i.AppliedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ReferredBy,
 	)
 	return i, err
 }
 
 const listApplications = `-- name: ListApplications :many
-SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.created_at, a.updated_at
+SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.referred_by, p.name AS referred_by_name, a.created_at, a.updated_at
 FROM applications a
 JOIN companies c ON c.id = a.company_id
+LEFT JOIN people p ON p.id = a.referred_by
 ORDER BY a.created_at DESC, a.id DESC
 `
 
 type ListApplicationsRow struct {
-	ID          int64
-	CompanyID   int64
-	CompanyName string
-	Role        string
-	Status      string
-	AppliedAt   sql.NullString
-	CreatedAt   string
-	UpdatedAt   string
+	ID             int64
+	CompanyID      int64
+	CompanyName    string
+	Role           string
+	Status         string
+	AppliedAt      sql.NullString
+	ReferredBy     sql.NullInt64
+	ReferredByName sql.NullString
+	CreatedAt      string
+	UpdatedAt      string
 }
 
 func (q *Queries) ListApplications(ctx context.Context) ([]ListApplicationsRow, error) {
@@ -115,6 +126,8 @@ func (q *Queries) ListApplications(ctx context.Context) ([]ListApplicationsRow, 
 			&i.Role,
 			&i.Status,
 			&i.AppliedAt,
+			&i.ReferredBy,
+			&i.ReferredByName,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -133,17 +146,18 @@ func (q *Queries) ListApplications(ctx context.Context) ([]ListApplicationsRow, 
 
 const updateApplication = `-- name: UpdateApplication :exec
 UPDATE applications
-SET company_id = ?, role = ?, status = ?, applied_at = ?, updated_at = ?
+SET company_id = ?, role = ?, status = ?, applied_at = ?, referred_by = ?, updated_at = ?
 WHERE id = ?
 `
 
 type UpdateApplicationParams struct {
-	CompanyID int64
-	Role      string
-	Status    string
-	AppliedAt sql.NullString
-	UpdatedAt string
-	ID        int64
+	CompanyID  int64
+	Role       string
+	Status     string
+	AppliedAt  sql.NullString
+	ReferredBy sql.NullInt64
+	UpdatedAt  string
+	ID         int64
 }
 
 func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationParams) error {
@@ -152,6 +166,7 @@ func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationPa
 		arg.Role,
 		arg.Status,
 		arg.AppliedAt,
+		arg.ReferredBy,
 		arg.UpdatedAt,
 		arg.ID,
 	)
