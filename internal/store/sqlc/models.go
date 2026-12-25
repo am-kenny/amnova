@@ -9,13 +9,14 @@ import (
 )
 
 type Application struct {
-	ID        int64
-	CompanyID int64
-	Role      string
-	Status    string
-	AppliedAt sql.NullString
-	CreatedAt string
-	UpdatedAt string
+	ID         int64
+	CompanyID  int64
+	Role       string
+	Status     string
+	AppliedAt  sql.NullString
+	CreatedAt  string
+	UpdatedAt  string
+	ReferredBy sql.NullInt64
 }
 
 type Company struct {

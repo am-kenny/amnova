@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
 )
 
@@ -68,13 +69,14 @@ func (e Status) Valid() bool {
 
 // Application defines model for Application.
 type Application struct {
-	AppliedAt *time.Time `json:"applied_at"`
-	Company   CompanyRef `json:"company"`
-	CreatedAt time.Time  `json:"created_at"`
-	Id        int64      `json:"id"`
-	Postings  []Posting  `json:"postings"`
-	Role      string     `json:"role"`
-	Status    Status     `json:"status"`
+	AppliedAt  *time.Time `json:"applied_at"`
+	Company    CompanyRef `json:"company"`
+	CreatedAt  time.Time  `json:"created_at"`
+	Id         int64      `json:"id"`
+	Postings   []Posting  `json:"postings"`
+	ReferredBy *PersonRef `json:"referred_by,omitempty"`
+	Role       string     `json:"role"`
+	Status     Status     `json:"status"`
 }
 
 // ApplicationInput defines model for ApplicationInput.
@@ -84,9 +86,12 @@ type ApplicationInput struct {
 	CompanyId int64      `json:"company_id"`
 
 	// Postings Postings created together with the application, in this order.
-	Postings *[]NewPosting          `json:"postings,omitempty"`
-	Role     string                 `json:"role"`
-	Status   ApplicationInputStatus `json:"status"`
+	Postings *[]NewPosting `json:"postings,omitempty"`
+
+	// ReferredBy The person who referred the application.
+	ReferredBy *int64                 `json:"referred_by,omitempty"`
+	Role       string                 `json:"role"`
+	Status     ApplicationInputStatus `json:"status"`
 }
 
 // ApplicationInputStatus defines model for ApplicationInput.Status.
@@ -98,9 +103,12 @@ type ApplicationUpdate struct {
 	AppliedAt *time.Time `json:"applied_at,omitempty"`
 
 	// CompanyId Moves the application to this company.
-	CompanyId *int64  `json:"company_id,omitempty"`
-	Role      *string `json:"role,omitempty"`
-	Status    *Status `json:"status,omitempty"`
+	CompanyId *int64 `json:"company_id,omitempty"`
+
+	// ReferredBy The person who referred the application. Null clears it.
+	ReferredBy nullable.Nullable[int64] `json:"referred_by"`
+	Role       *string                  `json:"role,omitempty"`
+	Status     *Status                  `json:"status,omitempty"`
 }
 
 // Company defines model for Company.
@@ -167,6 +175,12 @@ type PersonInput struct {
 	Name        string  `json:"name"`
 	Notes       *string `json:"notes,omitempty"`
 	Phone       *string `json:"phone,omitempty"`
+}
+
+// PersonRef defines model for PersonRef.
+type PersonRef struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
 }
 
 // Posting defines model for Posting.
@@ -1545,6 +1559,20 @@ func (response DeletePerson404ApplicationProblemPlusJSONResponse) VisitDeletePer
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePerson409ApplicationProblemPlusJSONResponse Problem
+
+func (response DeletePerson409ApplicationProblemPlusJSONResponse) VisitDeletePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

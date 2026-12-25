@@ -4,9 +4,11 @@ import type { SubmitEvent } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import CompanyField from '../companies/CompanyField.tsx'
+import ReferrerField from '../people/ReferrerField.tsx'
 import { localDate, startOfDay } from './dates.ts'
 
 type ApplicationInput = components['schemas']['ApplicationInput']
+type CompanyRef = components['schemas']['CompanyRef']
 type InputStatus = ApplicationInput['status']
 
 // appliedAt turns the picked day into the API's applied_at. Today is left
@@ -19,6 +21,7 @@ function appliedAt(day: string): string | undefined {
 function ApplicationForm() {
   const [formKey, setFormKey] = useState(0)
   const [status, setStatus] = useState<InputStatus>('applied')
+  const [company, setCompany] = useState<CompanyRef>()
   // Read once per form, as rendering must not depend on the clock
   const [today, setToday] = useState(() => localDate(new Date()))
   const queryClient = useQueryClient()
@@ -35,18 +38,21 @@ function ApplicationForm() {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const url = String(fields.get('url'))
+    const referrer = fields.get('referred_by')
     mutation.mutate(
       {
         company_id: Number(fields.get('company_id')),
         role: String(fields.get('role')),
         status,
         applied_at: status === 'applied' ? appliedAt(String(fields.get('applied_at'))) : undefined,
+        referred_by: referrer ? Number(referrer) : undefined,
         postings: url ? [{ url }] : [],
       },
       {
         onSuccess: () => {
           setFormKey((key) => key + 1)
           setStatus('applied')
+          setCompany(undefined)
           setToday(localDate(new Date()))
         },
       },
@@ -57,7 +63,7 @@ function ApplicationForm() {
 
   return (
     <form key={formKey} onSubmit={handleSubmit} className="mb-8 flex flex-wrap items-start gap-3">
-      <CompanyField error={fieldErrors?.company_id} />
+      <CompanyField error={fieldErrors?.company_id} onPick={setCompany} />
       <label className="flex flex-col gap-1 text-sm">
         Role
         <input name="role" className="rounded border px-2 py-1" />
@@ -100,6 +106,7 @@ function ApplicationForm() {
           {fieldErrors?.applied_at && <span className="text-red-600">{fieldErrors.applied_at}</span>}
         </label>
       )}
+      <ReferrerField company={company} error={fieldErrors?.referred_by} />
       <button
         type="submit"
         disabled={mutation.isPending}

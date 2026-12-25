@@ -14,7 +14,7 @@ import (
 )
 
 // CreateApplication stores a validated application with its postings and returns it.
-// Returns domain.FieldErrors for a company that does not exist.
+// Returns domain.FieldErrors for a company or referrer that does not exist.
 func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -25,13 +25,20 @@ func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInpu
 	q := sqlc.New(tx)
 	stamp := formatTime(now)
 
+	if in.ReferredBy != nil {
+		if err := checkReferrer(ctx, q, *in.ReferredBy); err != nil {
+			return domain.Application{}, err
+		}
+	}
+
 	r, err := q.InsertApplication(ctx, sqlc.InsertApplicationParams{
-		CompanyID: in.CompanyID,
-		Role:      in.Role,
-		Status:    string(in.Status),
-		AppliedAt: nullTime(in.AppliedAt),
-		CreatedAt: stamp,
-		UpdatedAt: stamp,
+		CompanyID:  in.CompanyID,
+		Role:       in.Role,
+		Status:     string(in.Status),
+		AppliedAt:  nullTime(in.AppliedAt),
+		ReferredBy: nullIDPtr(in.ReferredBy),
+		CreatedAt:  stamp,
+		UpdatedAt:  stamp,
 	})
 	if isConstraint(err, sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY) {
 		return domain.Application{}, domain.FieldErrors{"company_id": "unknown company"}
@@ -51,7 +58,7 @@ func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInpu
 		}
 	}
 
-	// Read it back for the company name and the postings
+	// Read it back for the names and the postings
 	app, err := getApplication(ctx, q, r.ID)
 	if err != nil {
 		return domain.Application{}, err
@@ -80,7 +87,7 @@ func (s *Store) ListApplications(ctx context.Context) ([]domain.Application, err
 
 	apps := make([]domain.Application, 0, len(rows))
 	for _, r := range rows {
-		app, err := toApplication(r.ID, r.CompanyID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
+		app, err := toApplication(sqlc.GetApplicationRow(r))
 		if err != nil {
 			return nil, err
 		}
@@ -112,13 +119,22 @@ func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.Applic
 		return domain.Application{}, err
 	}
 
+	var referredBy *int64
+	if app.ReferredBy != nil {
+		referredBy = &app.ReferredBy.ID
+		if err := checkReferrer(ctx, q, *referredBy); err != nil {
+			return domain.Application{}, err
+		}
+	}
+
 	err = q.UpdateApplication(ctx, sqlc.UpdateApplicationParams{
-		CompanyID: app.Company.ID,
-		Role:      app.Role,
-		Status:    string(app.Status),
-		AppliedAt: nullTime(app.AppliedAt),
-		UpdatedAt: formatTime(now),
-		ID:        app.ID,
+		CompanyID:  app.Company.ID,
+		Role:       app.Role,
+		Status:     string(app.Status),
+		AppliedAt:  nullTime(app.AppliedAt),
+		ReferredBy: nullIDPtr(referredBy),
+		UpdatedAt:  formatTime(now),
+		ID:         app.ID,
 	})
 	if isConstraint(err, sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY) {
 		return domain.Application{}, domain.FieldErrors{"company_id": "unknown company"}
@@ -127,7 +143,7 @@ func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.Applic
 		return domain.Application{}, fmt.Errorf("update application: %w", err)
 	}
 
-	// Read it back for the name of a new company
+	// Read it back for the name of a new company or referrer
 	app, err = getApplication(ctx, q, id)
 	if err != nil {
 		return domain.Application{}, err
@@ -151,7 +167,7 @@ func getApplication(ctx context.Context, q *sqlc.Queries, id int64) (domain.Appl
 		return domain.Application{}, fmt.Errorf("get application: %w", err)
 	}
 
-	app, err := toApplication(r.ID, r.CompanyID, r.CompanyName, r.Role, r.Status, r.AppliedAt, r.CreatedAt)
+	app, err := toApplication(r)
 	if err != nil {
 		return domain.Application{}, err
 	}
@@ -164,26 +180,41 @@ func getApplication(ctx context.Context, q *sqlc.Queries, id int64) (domain.Appl
 	return app, nil
 }
 
-// toApplication builds a domain application from stored columns.
-func toApplication(id, companyID int64, company, role, status string, appliedAt sql.NullString, createdAt string) (domain.Application, error) {
-	created, err := parseTime(createdAt)
-	if err != nil {
-		return domain.Application{}, fmt.Errorf("application %d created at: %w", id, err)
+// checkReferrer returns domain.FieldErrors if the person does not exist.
+func checkReferrer(ctx context.Context, q *sqlc.Queries, id int64) error {
+	_, err := getPerson(ctx, q, id)
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.FieldErrors{"referred_by": "unknown person"}
 	}
 
-	applied, err := parseNullTime(appliedAt)
+	return err
+}
+
+// toApplication builds a domain application from a stored row.
+func toApplication(r sqlc.GetApplicationRow) (domain.Application, error) {
+	created, err := parseTime(r.CreatedAt)
 	if err != nil {
-		return domain.Application{}, fmt.Errorf("application %d applied at: %w", id, err)
+		return domain.Application{}, fmt.Errorf("application %d created at: %w", r.ID, err)
 	}
 
-	return domain.Application{
-		ID:        id,
-		Company:   domain.CompanyRef{ID: companyID, Name: company},
-		Role:      role,
-		Status:    domain.Status(status),
+	applied, err := parseNullTime(r.AppliedAt)
+	if err != nil {
+		return domain.Application{}, fmt.Errorf("application %d applied at: %w", r.ID, err)
+	}
+
+	app := domain.Application{
+		ID:        r.ID,
+		Company:   domain.CompanyRef{ID: r.CompanyID, Name: r.CompanyName},
+		Role:      r.Role,
+		Status:    domain.Status(r.Status),
 		AppliedAt: applied,
 		CreatedAt: created,
-	}, nil
+	}
+	if r.ReferredBy.Valid {
+		app.ReferredBy = &domain.PersonRef{ID: r.ReferredBy.Int64, Name: r.ReferredByName.String}
+	}
+
+	return app, nil
 }
 
 // formatTime returns t as RFC 3339 in UTC.

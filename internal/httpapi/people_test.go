@@ -58,6 +58,9 @@ func (s *fakeStore) DeletePerson(_ context.Context, id int64) error {
 	if i < 0 {
 		return domain.ErrNotFound
 	}
+	if slices.ContainsFunc(s.apps, func(a domain.Application) bool { return a.ReferredBy != nil && a.ReferredBy.ID == id }) {
+		return domain.ErrPersonInUse
+	}
 
 	s.people = slices.Delete(s.people, i, i+1)
 	return nil
@@ -166,14 +169,18 @@ func TestPersonErrors(t *testing.T) {
 		{"get an unknown person", http.MethodGet, "/api/v1/people/42", "", http.StatusNotFound, "not_found"},
 		{"update an unknown person", http.MethodPut, "/api/v1/people/42", `{"name":"Jane Doe"}`, http.StatusNotFound, "not_found"},
 		{"delete an unknown person", http.MethodDelete, "/api/v1/people/42", "", http.StatusNotFound, "not_found"},
+		{"delete a person who referred an application", http.MethodDelete, "/api/v1/people/1", "", http.StatusConflict, "person_in_use"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store := &fakeStore{people: []domain.Person{
-				{ID: 1, Name: "Jane Doe", CreatedAt: now},
-				{ID: 2, Name: "John Doe", Email: "john.doe@example.com", CreatedAt: now},
-			}}
+			store := &fakeStore{
+				people: []domain.Person{
+					{ID: 1, Name: "Jane Doe", CreatedAt: now},
+					{ID: 2, Name: "John Doe", Email: "john.doe@example.com", CreatedAt: now},
+				},
+				apps: []domain.Application{{ID: 1, ReferredBy: &domain.PersonRef{ID: 1, Name: "Jane Doe"}}},
+			}
 
 			rec := do(t, store, tt.method, tt.path, tt.body)
 

@@ -79,6 +79,7 @@ function ApplicationList() {
           <th className="py-2 font-medium">Role</th>
           <th className="py-2 font-medium">Status</th>
           <th className="py-2 font-medium">Applied</th>
+          <th className="py-2 font-medium">Referred by</th>
           <th className="py-2 font-medium">Links</th>
           <th className="py-2" />
         </tr>
@@ -87,7 +88,7 @@ function ApplicationList() {
         {data.map((app) =>
           app.id === editingId ? (
             <tr key={app.id} className="border-b last:border-0">
-              <td colSpan={6}>
+              <td colSpan={7}>
                 <ApplicationEditForm application={app} onDone={() => setEditingId(undefined)} />
               </td>
             </tr>
@@ -99,6 +100,7 @@ function ApplicationList() {
                 <StatusSelect application={app} />
               </td>
               <td className="py-2">{app.applied_at ? dateFormat.format(new Date(app.applied_at)) : '-'}</td>
+              <td className="py-2">{app.referred_by?.name ?? '-'}</td>
               <td className="py-2">
                 <PostingLinks postings={app.postings} />
               </td>

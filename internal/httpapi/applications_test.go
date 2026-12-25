@@ -28,7 +28,7 @@ func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationIn
 		postings = append(postings, domain.Posting{ID: int64(i + 1), ApplicationID: new(id), URL: link, CreatedAt: now})
 	}
 
-	return domain.Application{
+	app := domain.Application{
 		ID:        id,
 		Company:   domain.CompanyRef{ID: in.CompanyID, Name: s.companies[c].Name},
 		Role:      in.Role,
@@ -36,7 +36,23 @@ func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationIn
 		AppliedAt: in.AppliedAt,
 		CreatedAt: now,
 		Postings:  postings,
-	}, nil
+	}
+	if in.ReferredBy != nil {
+		app.ReferredBy = s.personRef(*in.ReferredBy)
+	}
+
+	return app, nil
+}
+
+// personRef returns the person with the name filled in, as the store reads it back
+func (s *fakeStore) personRef(id int64) *domain.PersonRef {
+	ref := &domain.PersonRef{ID: id}
+	for _, p := range s.people {
+		if p.ID == id {
+			ref.Name = p.Name
+		}
+	}
+	return ref
 }
 
 func (s *fakeStore) ListApplications(context.Context) ([]domain.Application, error) {
@@ -60,16 +76,22 @@ func (s *fakeStore) UpdateApplication(_ context.Context, id int64, u domain.Appl
 			app.Company.Name = c.Name
 		}
 	}
+	if app.ReferredBy != nil {
+		app.ReferredBy = s.personRef(app.ReferredBy.ID)
+	}
 
 	s.apps[i] = app
 	return app, nil
 }
 
 func TestCreateApplication(t *testing.T) {
-	store := &fakeStore{companies: []domain.Company{{ID: 1, Name: "Aperture Science"}}}
+	store := &fakeStore{
+		companies: []domain.Company{{ID: 1, Name: "Aperture Science"}},
+		people:    []domain.Person{{ID: 1, Name: "Jane Doe"}},
+	}
 
 	rec := do(t, store, http.MethodPost, "/api/v1/applications",
-		`{"company_id":1,"role":" DevOps Engineer ","status":"applied","postings":[{"url":" https://jobs.example.com/1 "}]}`)
+		`{"company_id":1,"role":" DevOps Engineer ","status":"applied","referred_by":1,"postings":[{"url":" https://jobs.example.com/1 "}]}`)
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusCreated, rec.Body)
@@ -79,13 +101,14 @@ func TestCreateApplication(t *testing.T) {
 	decode(t, rec, "application/json", &got)
 
 	want := oapi.Application{
-		Id:        1,
-		Company:   oapi.CompanyRef{Id: 1, Name: "Aperture Science"},
-		Role:      "DevOps Engineer",
-		Status:    oapi.StatusApplied,
-		AppliedAt: &now,
-		CreatedAt: now,
-		Postings:  []oapi.Posting{{Id: 1, ApplicationId: new(int64(1)), Url: "https://jobs.example.com/1", CreatedAt: now}},
+		Id:         1,
+		Company:    oapi.CompanyRef{Id: 1, Name: "Aperture Science"},
+		Role:       "DevOps Engineer",
+		Status:     oapi.StatusApplied,
+		AppliedAt:  &now,
+		ReferredBy: &oapi.PersonRef{Id: 1, Name: "Jane Doe"},
+		CreatedAt:  now,
+		Postings:   []oapi.Posting{{Id: 1, ApplicationId: new(int64(1)), Url: "https://jobs.example.com/1", CreatedAt: now}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %+v, want %+v", got, want)
@@ -218,15 +241,61 @@ func TestUpdateApplicationAppliedAt(t *testing.T) {
 	}
 }
 
+func TestUpdateApplicationReferrer(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want *oapi.PersonRef
+	}{
+		{"left out stays", `{"role":"SRE"}`, &oapi.PersonRef{Id: 1, Name: "Jane Doe"}},
+		{"another person", `{"referred_by":2}`, &oapi.PersonRef{Id: 2, Name: "John Doe"}},
+		{"null clears", `{"referred_by":null}`, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeStore{
+				people: []domain.Person{{ID: 1, Name: "Jane Doe"}, {ID: 2, Name: "John Doe"}},
+				apps:   []domain.Application{{ID: 1, Status: domain.StatusSaved, ReferredBy: &domain.PersonRef{ID: 1, Name: "Jane Doe"}}},
+			}
+
+			rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", tt.body)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body)
+			}
+
+			var got oapi.Application
+			decode(t, rec, "application/json", &got)
+
+			if !reflect.DeepEqual(got.ReferredBy, tt.want) {
+				t.Errorf("referred_by = %+v, want %+v", got.ReferredBy, tt.want)
+			}
+		})
+	}
+}
+
 func TestUpdateApplicationInvalid(t *testing.T) {
-	store := &fakeStore{apps: []domain.Application{{ID: 1, Status: domain.StatusApplied}}}
+	tests := []struct {
+		name string
+		body string
+		want map[string]string
+	}{
+		{"unknown status", `{"status":"ghosted"}`, map[string]string{"status": "must be a valid status"}},
+		{"zero does not clear the referrer", `{"referred_by":0}`, map[string]string{"referred_by": "unknown person"}},
+	}
 
-	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", `{"status":"ghosted"}`)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeStore{apps: []domain.Application{{ID: 1, Status: domain.StatusApplied}}}
 
-	got := wantProblem(t, rec, http.StatusUnprocessableEntity, "validation_failed")
-	want := map[string]string{"status": "must be a valid status"}
-	if got.Errors == nil || !reflect.DeepEqual(*got.Errors, want) {
-		t.Errorf("errors = %v, want %v", got.Errors, want)
+			rec := do(t, store, http.MethodPatch, "/api/v1/applications/1", tt.body)
+
+			got := wantProblem(t, rec, http.StatusUnprocessableEntity, "validation_failed")
+			if got.Errors == nil || !reflect.DeepEqual(*got.Errors, tt.want) {
+				t.Errorf("errors = %v, want %v", got.Errors, tt.want)
+			}
+		})
 	}
 }
 

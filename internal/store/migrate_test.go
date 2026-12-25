@@ -76,7 +76,7 @@ func TestApplicationConstraints(t *testing.T) {
 		t.Fatalf("insert company: %v", err)
 	}
 
-	// A valid application with every field set
+	// A valid application
 	_, err = s.db.ExecContext(t.Context(), `
 		INSERT INTO applications (id, company_id, role, status, applied_at, created_at, updated_at)
 		VALUES (1, 1, 'DevOps Engineer', 'applied', ?, ?, ?)`, ts, ts, ts,
@@ -93,6 +93,7 @@ func TestApplicationConstraints(t *testing.T) {
 		{"unknown status", "status = 'bad_status'"},
 		{"missing company", "company_id = 99"},
 		{"missing role", "role = NULL"},
+		{"unknown referrer", "referred_by = 99"},
 	}
 
 	for _, tt := range tests {
