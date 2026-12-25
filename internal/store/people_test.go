@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"maps"
 	"reflect"
 	"testing"
 
@@ -55,7 +56,18 @@ func TestCreatePerson(t *testing.T) {
 	mustCreatePerson(t, s, domain.PersonInput{Name: "Max Mustermann"})
 }
 
-func TestCreatePersonErrors(t *testing.T) {
+func TestCreatePersonUnknownCompany(t *testing.T) {
+	s := mustMigrate(t)
+
+	_, err := s.CreatePerson(t.Context(), domain.PersonInput{Name: "Jane Doe", CompanyID: new(int64(42))}, created)
+
+	got, ok := errors.AsType[domain.FieldErrors](err)
+	if !ok || !maps.Equal(got, domain.FieldErrors{"company_id": "unknown company"}) {
+		t.Errorf("CreatePerson error = %v, want company_id: unknown company", err)
+	}
+}
+
+func TestCreatePersonDuplicate(t *testing.T) {
 	s := mustMigrate(t)
 	mustCreatePerson(t, s, domain.PersonInput{
 		Name:        "Jane Doe",
@@ -66,18 +78,16 @@ func TestCreatePersonErrors(t *testing.T) {
 	tests := []struct {
 		name string
 		in   domain.PersonInput
-		want error
 	}{
-		{"unknown company", domain.PersonInput{Name: "John Doe", CompanyID: new(int64(42))}, domain.FieldErrors{"company_id": "unknown company"}},
-		{"email of another person", domain.PersonInput{Name: "Jane D.", Email: "jane.doe@example.com"}, domain.ErrPersonExists},
-		{"LinkedIn URL of another person", domain.PersonInput{Name: "Jane D.", LinkedInURL: "https://www.linkedin.com/in/jane-doe"}, domain.ErrPersonExists},
+		{"email", domain.PersonInput{Name: "Jane D.", Email: "jane.doe@example.com"}},
+		{"LinkedIn URL", domain.PersonInput{Name: "Jane D.", LinkedInURL: "https://www.linkedin.com/in/jane-doe"}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := s.CreatePerson(t.Context(), tt.in, created)
-			if !reflect.DeepEqual(err, tt.want) {
-				t.Errorf("CreatePerson error = %v, want %v", err, tt.want)
+			if !errors.Is(err, domain.ErrPersonExists) {
+				t.Errorf("CreatePerson error = %v, want ErrPersonExists", err)
 			}
 		})
 	}
