@@ -47,6 +47,7 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 		Role:        req.Body.Role,
 		Status:      domain.Status(req.Body.Status),
 		AppliedAt:   req.Body.AppliedAt,
+		ReferredBy:  req.Body.ReferredBy,
 		PostingURLs: links,
 	}.Validate(now)
 
@@ -73,12 +74,12 @@ func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationR
 	// The database stores whole seconds, so the response does too
 	now := a.now().UTC().Truncate(time.Second)
 
-	app, err := a.store.UpdateApplication(ctx, req.Id, domain.ApplicationUpdate{
-		CompanyID: req.Body.CompanyId,
-		Role:      req.Body.Role,
-		Status:    (*domain.Status)(req.Body.Status),
-		AppliedAt: req.Body.AppliedAt,
-	}, now)
+	u, err := applicationUpdateFromAPI(*req.Body)
+
+	var app domain.Application
+	if err == nil {
+		app, err = a.store.UpdateApplication(ctx, req.Id, u, now)
+	}
 
 	if fieldErrs, ok := errors.AsType[domain.FieldErrors](err); ok {
 		return oapi.UpdateApplication422ApplicationProblemPlusJSONResponse{
@@ -100,6 +101,25 @@ func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationR
 	return oapi.UpdateApplication200JSONResponse(applicationToAPI(app)), nil
 }
 
+func applicationUpdateFromAPI(in oapi.ApplicationUpdate) (domain.ApplicationUpdate, error) {
+	u := domain.ApplicationUpdate{
+		CompanyID: in.CompanyId,
+		Role:      in.Role,
+		Status:    (*domain.Status)(in.Status),
+		AppliedAt: in.AppliedAt,
+	}
+
+	if in.ReferredBy.IsSpecified() {
+		id := in.ReferredBy.GetOrEmpty()
+		if id == 0 && !in.ReferredBy.IsNull() {
+			return domain.ApplicationUpdate{}, domain.FieldErrors{"referred_by": "unknown person"}
+		}
+		u.ReferredBy = &id
+	}
+
+	return u, nil
+}
+
 func applicationToAPI(app domain.Application) oapi.Application {
 	// Never nil
 	postings := make([]oapi.Posting, 0, len(app.Postings))
@@ -107,7 +127,7 @@ func applicationToAPI(app domain.Application) oapi.Application {
 		postings = append(postings, postingToAPI(p))
 	}
 
-	return oapi.Application{
+	out := oapi.Application{
 		Id:        app.ID,
 		Company:   oapi.CompanyRef{Id: app.Company.ID, Name: app.Company.Name},
 		Role:      app.Role,
@@ -116,4 +136,9 @@ func applicationToAPI(app domain.Application) oapi.Application {
 		CreatedAt: app.CreatedAt,
 		Postings:  postings,
 	}
+	if app.ReferredBy != nil {
+		out.ReferredBy = &oapi.PersonRef{Id: app.ReferredBy.ID, Name: app.ReferredBy.Name}
+	}
+
+	return out
 }
