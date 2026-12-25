@@ -4,6 +4,7 @@ import { SquarePen } from 'lucide-react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import ApplicationEditForm from './ApplicationEditForm.tsx'
+import { fullDays } from './dates.ts'
 import PostingLinks from './PostingLinks.tsx'
 import { useUpdateApplication } from './useUpdateApplication.ts'
 
@@ -21,6 +22,27 @@ const statusLabels: Record<Status, string> = {
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+
+const staleAfterDays = 14
+
+// AppliedDate shows when the application was sent and hints if it is stale.
+function AppliedDate({ application, now }: { application: Application; now: number }) {
+  if (!application.applied_at) return '-'
+
+  const days = fullDays(application.applied_at, now)
+  const stale = application.status === 'applied' && days >= staleAfterDays
+
+  return (
+    <>
+      {dateFormat.format(new Date(application.applied_at))}
+      {stale && (
+        <span title={`No reply for ${days} days`} className="ml-2 text-sm text-amber-700">
+          {days}d
+        </span>
+      )}
+    </>
+  )
+}
 
 function StatusSelect({ application }: { application: Application }) {
   const mutation = useUpdateApplication(application.id)
@@ -58,7 +80,7 @@ function StatusSelect({ application }: { application: Application }) {
 
 function ApplicationList() {
   const [editingId, setEditingId] = useState<number>()
-  const { data, isPending, error } = useQuery({
+  const { data, dataUpdatedAt, isPending, error } = useQuery({
     queryKey: ['applications'],
     queryFn: async () => {
       const { data, error } = await api.GET('/applications')
@@ -99,7 +121,9 @@ function ApplicationList() {
               <td className="py-2">
                 <StatusSelect application={app} />
               </td>
-              <td className="py-2">{app.applied_at ? dateFormat.format(new Date(app.applied_at)) : '-'}</td>
+              <td className="py-2">
+                <AppliedDate application={app} now={dataUpdatedAt} />
+              </td>
               <td className="py-2">{app.referred_by?.name ?? '-'}</td>
               <td className="py-2">
                 <PostingLinks postings={app.postings} />

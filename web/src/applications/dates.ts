@@ -8,3 +8,8 @@ export function localDate(date: Date): string {
 export function startOfDay(day: string): string {
   return new Date(`${day}T00:00`).toISOString()
 }
+
+// fullDays returns the full days from an API date-time to now, in milliseconds since the epoch.
+export function fullDays(from: string, now: number): number {
+  return Math.floor((now - new Date(from).getTime()) / (24 * 60 * 60 * 1000))
+}
