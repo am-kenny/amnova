@@ -185,3 +185,54 @@ func TestUpdateApplicationNotFound(t *testing.T) {
 		t.Errorf("UpdateApplication error = %v, want ErrNotFound", err)
 	}
 }
+
+func TestApplicationReferrer(t *testing.T) {
+	s := mustMigrate(t)
+	jane := mustCreatePerson(t, s, domain.PersonInput{Name: "Jane Doe"})
+	john := mustCreatePerson(t, s, domain.PersonInput{Name: "John Doe"})
+
+	in := domain.ApplicationInput{
+		CompanyID:  mustCreateCompany(t, s, "Aperture Science", created),
+		Role:       "DevOps Engineer",
+		Status:     domain.StatusSaved,
+		ReferredBy: &jane.ID,
+	}
+	app, err := s.CreateApplication(t.Context(), in, created)
+	if err != nil {
+		t.Fatalf("CreateApplication: %v", err)
+	}
+	if want := (&domain.PersonRef{ID: jane.ID, Name: "Jane Doe"}); !reflect.DeepEqual(app.ReferredBy, want) {
+		t.Errorf("created with referrer %+v, want %+v", app.ReferredBy, want)
+	}
+
+	in.ReferredBy = new(int64(42))
+	_, createErr := s.CreateApplication(t.Context(), in, created)
+	_, updateErr := s.UpdateApplication(t.Context(), app.ID, domain.ApplicationUpdate{ReferredBy: new(int64(42))}, created)
+	for name, err := range map[string]error{"CreateApplication": createErr, "UpdateApplication": updateErr} {
+		got, ok := errors.AsType[domain.FieldErrors](err)
+		if !ok || !maps.Equal(got, domain.FieldErrors{"referred_by": "unknown person"}) {
+			t.Errorf("%s error = %v, want referred_by: unknown person", name, err)
+		}
+	}
+
+	// Each update starts from the result of the one before
+	updates := []struct {
+		name   string
+		update domain.ApplicationUpdate
+		want   *domain.PersonRef
+	}{
+		{"left out", domain.ApplicationUpdate{Role: new("SRE")}, &domain.PersonRef{ID: jane.ID, Name: "Jane Doe"}},
+		{"changed", domain.ApplicationUpdate{ReferredBy: &john.ID}, &domain.PersonRef{ID: john.ID, Name: "John Doe"}},
+		{"cleared", domain.ApplicationUpdate{ReferredBy: new(int64(0))}, nil},
+	}
+
+	for _, tt := range updates {
+		got, err := s.UpdateApplication(t.Context(), app.ID, tt.update, created)
+		if err != nil {
+			t.Fatalf("%s: UpdateApplication: %v", tt.name, err)
+		}
+		if !reflect.DeepEqual(got.ReferredBy, tt.want) {
+			t.Errorf("%s: referrer = %+v, want %+v", tt.name, got.ReferredBy, tt.want)
+		}
+	}
+}

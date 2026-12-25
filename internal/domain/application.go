@@ -12,6 +12,7 @@ type ApplicationInput struct {
 	Role        string
 	Status      Status
 	AppliedAt   *time.Time
+	ReferredBy  *int64
 	PostingURLs []string
 }
 
@@ -22,9 +23,10 @@ func (in ApplicationInput) Validate(now time.Time) (ApplicationInput, error) {
 	errs := FieldErrors{}
 
 	out := ApplicationInput{
-		CompanyID: in.CompanyID,
-		Role:      strings.TrimSpace(in.Role),
-		Status:    in.Status,
+		CompanyID:  in.CompanyID,
+		Role:       strings.TrimSpace(in.Role),
+		Status:     in.Status,
+		ReferredBy: in.ReferredBy,
 	}
 
 	if out.CompanyID == 0 {
@@ -76,21 +78,23 @@ func (in ApplicationInput) Validate(now time.Time) (ApplicationInput, error) {
 
 // Application is a stored application.
 type Application struct {
-	ID        int64
-	Company   CompanyRef
-	Role      string
-	Status    Status
-	AppliedAt *time.Time
-	CreatedAt time.Time
-	Postings  []Posting
+	ID         int64
+	Company    CompanyRef
+	Role       string
+	Status     Status
+	AppliedAt  *time.Time
+	ReferredBy *PersonRef
+	CreatedAt  time.Time
+	Postings   []Posting
 }
 
 // ApplicationUpdate holds the fields to change. A nil field stays as it is.
 type ApplicationUpdate struct {
-	CompanyID *int64
-	Role      *string
-	Status    *Status
-	AppliedAt *time.Time
+	CompanyID  *int64
+	Role       *string
+	Status     *Status
+	AppliedAt  *time.Time
+	ReferredBy *int64
 }
 
 // Update applies u to the application.
@@ -124,6 +128,12 @@ func (a *Application) Update(u ApplicationUpdate, now time.Time) error {
 			errs["applied_at"] = "cannot be in the future"
 		default:
 			next.AppliedAt = &appliedAt
+		}
+	}
+	if u.ReferredBy != nil {
+		next.ReferredBy = nil
+		if *u.ReferredBy != 0 {
+			next.ReferredBy = &PersonRef{ID: *u.ReferredBy}
 		}
 	}
 

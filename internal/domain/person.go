@@ -78,3 +78,9 @@ type Person struct {
 	IsReferrer  bool
 	CreatedAt   time.Time
 }
+
+// PersonRef points to a person and carries their name for display.
+type PersonRef struct {
+	ID   int64
+	Name string
+}
