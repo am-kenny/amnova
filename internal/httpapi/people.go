@@ -119,6 +119,12 @@ func (a *api) DeletePerson(ctx context.Context, req oapi.DeletePersonRequestObje
 			Title: "The person does not exist",
 		}, nil
 	}
+	if errors.Is(err, domain.ErrPersonInUse) {
+		return oapi.DeletePerson409ApplicationProblemPlusJSONResponse{
+			Code:  "person_in_use",
+			Title: "The person referred an application",
+		}, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("delete person: %w", err)
 	}

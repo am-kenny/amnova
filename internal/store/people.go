@@ -122,9 +122,13 @@ func (s *Store) UpdatePerson(ctx context.Context, id int64, in domain.PersonInpu
 }
 
 // DeletePerson deletes the person with the id.
-// Returns domain.ErrNotFound for an unknown id.
+// Returns domain.ErrNotFound for an unknown id
+// and domain.ErrPersonInUse if the person referred an application.
 func (s *Store) DeletePerson(ctx context.Context, id int64) error {
 	n, err := sqlc.New(s.db).DeletePerson(ctx, id)
+	if isConstraint(err, sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY) {
+		return domain.ErrPersonInUse
+	}
 	if err != nil {
 		return fmt.Errorf("delete person: %w", err)
 	}

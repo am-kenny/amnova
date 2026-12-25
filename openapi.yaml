@@ -299,6 +299,8 @@ paths:
           description: The person was deleted
         "404":
           $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
   /auth/login:

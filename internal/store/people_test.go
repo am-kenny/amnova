@@ -163,6 +163,20 @@ func TestDeletePerson(t *testing.T) {
 	}
 }
 
+func TestDeletePersonInUse(t *testing.T) {
+	s := mustMigrate(t)
+	p := mustCreatePerson(t, s, domain.PersonInput{Name: "Jane Doe"})
+	app := mustCreateApplication(t, s, "Aperture Science")
+
+	if _, err := s.UpdateApplication(t.Context(), app.ID, domain.ApplicationUpdate{ReferredBy: &p.ID}, created); err != nil {
+		t.Fatalf("UpdateApplication: %v", err)
+	}
+
+	if err := s.DeletePerson(t.Context(), p.ID); !errors.Is(err, domain.ErrPersonInUse) {
+		t.Errorf("DeletePerson error = %v, want ErrPersonInUse", err)
+	}
+}
+
 func TestPersonNotFound(t *testing.T) {
 	s := mustMigrate(t)
 

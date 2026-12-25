@@ -1549,6 +1549,20 @@ func (response DeletePerson404ApplicationProblemPlusJSONResponse) VisitDeletePer
 	return err
 }
 
+type DeletePerson409ApplicationProblemPlusJSONResponse Problem
+
+func (response DeletePerson409ApplicationProblemPlusJSONResponse) VisitDeletePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeletePersondefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
