@@ -223,6 +223,11 @@ export interface components {
              * @description Defaults to now when the status is applied. Must be empty when the status is saved.
              */
             applied_at?: string;
+            /**
+             * Format: int64
+             * @description The person who referred the application.
+             */
+            referred_by?: number;
             /** @description Postings created together with the application, in this order. */
             postings?: components["schemas"]["NewPosting"][];
         };
@@ -234,6 +239,7 @@ export interface components {
             status: components["schemas"]["Status"];
             /** Format: date-time */
             applied_at?: string | null;
+            referred_by?: components["schemas"]["PersonRef"];
             /** Format: date-time */
             created_at: string;
             postings: components["schemas"]["Posting"][];
@@ -251,6 +257,11 @@ export interface components {
              * @description Defaults to now when the status is applied. Must be empty when the status is saved.
              */
             applied_at?: string;
+            /**
+             * Format: int64
+             * @description The person who referred the application. Null clears it.
+             */
+            referred_by?: number | null;
         };
         CompanyInput: {
             /** @description Must be unique, ignoring case. */
@@ -316,6 +327,11 @@ export interface components {
             is_referrer: boolean;
             /** Format: date-time */
             created_at: string;
+        };
+        PersonRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         LoginInput: {
             password: string;
@@ -720,6 +736,7 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
