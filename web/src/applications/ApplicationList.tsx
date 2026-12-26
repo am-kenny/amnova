@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { SquarePen } from 'lucide-react'
+import { SquarePen, Trash } from 'lucide-react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import ApplicationEditForm from './ApplicationEditForm.tsx'
 import { fullDays } from './dates.ts'
 import PostingLinks from './PostingLinks.tsx'
 import { useUpdateApplication } from './useUpdateApplication.ts'
+import { useDeleteApplication } from './useDeleteApplication.ts'
 
 type Application = components['schemas']['Application']
 type Status = components['schemas']['Status']
@@ -78,6 +79,31 @@ function StatusSelect({ application }: { application: Application }) {
   )
 }
 
+function DeleteButton({ application }: { application: Application }) {
+  const mutation = useDeleteApplication()
+
+  function handleClick() {
+    if (window.confirm(`Delete ${application.role} at ${application.company.name}?`)) {
+      mutation.mutate(application.id)
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={mutation.isPending}
+        title="Delete"
+        className="rounded p-1 hover:bg-gray-100 disabled:opacity-50"
+      >
+        <Trash className="size-4" />
+      </button>
+      {mutation.error && <p className="text-sm text-red-600">{mutation.error.message}</p>}
+    </>
+  )
+}
+
 function ApplicationList() {
   const [editingId, setEditingId] = useState<number>()
   const { data, dataUpdatedAt, isPending, error } = useQuery({
@@ -128,7 +154,7 @@ function ApplicationList() {
               <td className="py-2">
                 <PostingLinks postings={app.postings} />
               </td>
-              <td className="py-2 text-right">
+              <td className="py-2 text-right whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => setEditingId(app.id)}
@@ -137,6 +163,7 @@ function ApplicationList() {
                 >
                   <SquarePen className="size-4" />
                 </button>
+                <DeleteButton application={app} />
               </td>
             </tr>
           ),
