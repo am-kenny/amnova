@@ -156,6 +156,37 @@ func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.Applic
 	return app, nil
 }
 
+
+// DeleteApplication deletes the application by id and all relevant postings.
+// Returns domain.ErrNotFound for an unknown id.
+func (s *Store) DeleteApplication(ctx context.Context, id int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	q := sqlc.New(tx)
+
+	if err = q.DeletePostingsByApplication(ctx, nullID(id)); err != nil {
+		return fmt.Errorf("delete postings: %w", err)
+	}
+
+	n, err := q.DeleteApplication(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete application: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+
+	return nil
+}
+
 // getApplication reads one application with related postings.
 // Returns domain.ErrNotFound for an unknown id.
 func getApplication(ctx context.Context, q *sqlc.Queries, id int64) (domain.Application, error) {
