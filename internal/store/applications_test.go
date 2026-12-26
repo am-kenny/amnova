@@ -236,3 +236,28 @@ func TestApplicationReferrer(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteApplication(t *testing.T) {
+	s := mustMigrate(t)
+	gone := mustCreateApplication(t, s, "Aperture Science")
+	mustAddPosting(t, s, gone.ID, greenhouseURL, created)
+	kept := mustCreateApplication(t, s, "Black Mesa")
+	kept.Postings = []domain.Posting{mustAddPosting(t, s, kept.ID, greenhouseURL, created)}
+
+	if err := s.DeleteApplication(t.Context(), gone.ID); err != nil {
+		t.Fatalf("DeleteApplication: %v", err)
+	}
+
+	// The other application keeps its posting
+	stored, err := s.ListApplications(t.Context())
+	if err != nil {
+		t.Fatalf("ListApplications: %v", err)
+	}
+	if !reflect.DeepEqual(stored, []domain.Application{kept}) {
+		t.Errorf("stored =\n%+v\nwant\n%+v", stored, []domain.Application{kept})
+	}
+
+	if err := s.DeleteApplication(t.Context(), gone.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("second DeleteApplication error = %v, want ErrNotFound", err)
+	}
+}
