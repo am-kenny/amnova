@@ -156,7 +156,6 @@ func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.Applic
 	return app, nil
 }
 
-
 // DeleteApplication deletes the application by id and all relevant postings.
 // Returns domain.ErrNotFound for an unknown id.
 func (s *Store) DeleteApplication(ctx context.Context, id int64) error {
