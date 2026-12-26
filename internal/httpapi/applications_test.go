@@ -84,6 +84,16 @@ func (s *fakeStore) UpdateApplication(_ context.Context, id int64, u domain.Appl
 	return app, nil
 }
 
+func (s *fakeStore) DeleteApplication(_ context.Context, id int64) error {
+	i := slices.IndexFunc(s.apps, func(a domain.Application) bool { return a.ID == id })
+	if i < 0 {
+		return domain.ErrNotFound
+	}
+
+	s.apps = slices.Delete(s.apps, i, i+1)
+	return nil
+}
+
 func TestCreateApplication(t *testing.T) {
 	store := &fakeStore{
 		companies: []domain.Company{{ID: 1, Name: "Aperture Science"}},
@@ -302,5 +312,21 @@ func TestUpdateApplicationInvalid(t *testing.T) {
 func TestUpdateApplicationNotFound(t *testing.T) {
 	rec := do(t, &fakeStore{}, http.MethodPatch, "/api/v1/applications/42", `{"status":"interviewing"}`)
 
+	wantProblem(t, rec, http.StatusNotFound, "not_found")
+}
+
+func TestDeleteApplication(t *testing.T) {
+	store := &fakeStore{apps: []domain.Application{{ID: 1}}}
+
+	rec := do(t, store, http.MethodDelete, "/api/v1/applications/1", "")
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusNoContent, rec.Body)
+	}
+	if len(store.apps) != 0 {
+		t.Errorf("%d applications left, want 0", len(store.apps))
+	}
+
+	rec = do(t, store, http.MethodDelete, "/api/v1/applications/1", "")
 	wantProblem(t, rec, http.StatusNotFound, "not_found")
 }
