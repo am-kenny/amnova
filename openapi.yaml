@@ -72,6 +72,16 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteApplication
+      summary: Delete an application
+      responses:
+        "204":
+          description: The application was deleted
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /companies:
     get:
       operationId: listCompanies

@@ -15,3 +15,7 @@ ORDER BY id;
 -- name: DeletePosting :execrows
 DELETE FROM postings
 WHERE id = ?;
+
+-- name: DeletePostingsByApplication :exec
+DELETE FROM postings
+WHERE application_id = ?;

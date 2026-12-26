@@ -15,6 +15,7 @@ type ApplicationStore interface {
 	CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error)
 	ListApplications(ctx context.Context) ([]domain.Application, error)
 	UpdateApplication(ctx context.Context, id int64, u domain.ApplicationUpdate, now time.Time) (domain.Application, error)
+	DeleteApplication(ctx context.Context, id int64) error
 }
 
 func (a *api) ListApplications(ctx context.Context, _ oapi.ListApplicationsRequestObject) (oapi.ListApplicationsResponseObject, error) {
@@ -99,6 +100,21 @@ func (a *api) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationR
 	}
 
 	return oapi.UpdateApplication200JSONResponse(applicationToAPI(app)), nil
+}
+
+func (a *api) DeleteApplication(ctx context.Context, req oapi.DeleteApplicationRequestObject) (oapi.DeleteApplicationResponseObject, error) {
+	err := a.store.DeleteApplication(ctx, req.Id)
+	if errors.Is(err, domain.ErrNotFound) {
+		return oapi.DeleteApplication404ApplicationProblemPlusJSONResponse{
+			Code:  "not_found",
+			Title: "The application does not exist",
+		}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("delete application: %w", err)
+	}
+
+	return oapi.DeleteApplication204Response{}, nil
 }
 
 func applicationUpdateFromAPI(in oapi.ApplicationUpdate) (domain.ApplicationUpdate, error) {

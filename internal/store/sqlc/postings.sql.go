@@ -23,6 +23,16 @@ func (q *Queries) DeletePosting(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected()
 }
 
+const deletePostingsByApplication = `-- name: DeletePostingsByApplication :exec
+DELETE FROM postings
+WHERE application_id = ?
+`
+
+func (q *Queries) DeletePostingsByApplication(ctx context.Context, applicationID sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, deletePostingsByApplication, applicationID)
+	return err
+}
+
 const insertPosting = `-- name: InsertPosting :one
 INSERT INTO postings (application_id, url, created_at)
 VALUES (?, ?, ?)
