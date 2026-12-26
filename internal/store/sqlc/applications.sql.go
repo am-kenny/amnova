@@ -10,6 +10,19 @@ import (
 	"database/sql"
 )
 
+const deleteApplication = `-- name: DeleteApplication :execrows
+DELETE FROM applications
+WHERE id = ?
+`
+
+func (q *Queries) DeleteApplication(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteApplication, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getApplication = `-- name: GetApplication :one
 SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.referred_by, p.name AS referred_by_name, a.created_at, a.updated_at
 FROM applications a

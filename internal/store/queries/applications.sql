@@ -21,3 +21,7 @@ WHERE a.id = ?;
 UPDATE applications
 SET company_id = ?, role = ?, status = ?, applied_at = ?, referred_by = ?, updated_at = ?
 WHERE id = ?;
+
+-- name: DeleteApplication :execrows
+DELETE FROM applications
+WHERE id = ?;
