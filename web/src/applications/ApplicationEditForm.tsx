@@ -3,6 +3,7 @@ import type { SubmitEvent } from 'react'
 import { ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import CompanyField from '../companies/CompanyField.tsx'
+import NotesField from '../components/NotesField.tsx'
 import ReferrerField from '../people/ReferrerField.tsx'
 import { localDate, startOfDay } from './dates.ts'
 import PostingEditor from './PostingEditor.tsx'
@@ -28,6 +29,7 @@ function ApplicationEditForm({ application, onDone }: { application: Application
         // Only a changed day is sent, so an unchanged date keeps its exact time
         applied_at: typeof day === 'string' && day !== appliedDay ? startOfDay(day) : undefined,
         referred_by: referrer ? Number(referrer) : null,
+        notes: String(fields.get('notes')),
       },
       { onSuccess: onDone },
     )
@@ -59,7 +61,8 @@ function ApplicationEditForm({ application, onDone }: { application: Application
           </label>
         )}
         <ReferrerField person={application.referred_by} company={company} error={fieldErrors?.referred_by} />
-        <div className="mt-6 flex gap-3">
+        <NotesField notes={application.notes} error={fieldErrors?.notes} />
+        <div className="flex gap-3">
           <button
             type="submit"
             disabled={mutation.isPending}
