@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
-import { SquarePen, StickyNote, Trash } from 'lucide-react'
+import { SquarePen, Trash } from 'lucide-react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
+import { NotesButton, NotesRow } from '../components/RowNotes.tsx'
 import ApplicationEditForm from './ApplicationEditForm.tsx'
 import { fullDays } from './dates.ts'
 import PostingLinks from './PostingLinks.tsx'
@@ -153,7 +154,8 @@ function ApplicationList() {
             )
           }
 
-          const notesOpen = app.notes != null && openNotes.has(app.id)
+          const shownNotes = openNotes.has(app.id) ? app.notes : undefined
+          const notesOpen = shownNotes != null
 
           return (
             <Fragment key={app.id}>
@@ -171,17 +173,7 @@ function ApplicationList() {
                   <PostingLinks postings={app.postings} />
                 </td>
                 <td className="py-2 text-right whitespace-nowrap">
-                  {app.notes != null && (
-                    <button
-                      type="button"
-                      onClick={() => toggleNotes(app.id)}
-                      title={notesOpen ? 'Hide notes' : 'Show notes'}
-                      aria-expanded={notesOpen}
-                      className={`rounded p-1 hover:bg-gray-100 ${notesOpen ? 'bg-gray-100' : ''}`}
-                    >
-                      <StickyNote className="size-4" />
-                    </button>
-                  )}
+                  {app.notes != null && <NotesButton open={notesOpen} onToggle={() => toggleNotes(app.id)} />}
                   <button
                     type="button"
                     onClick={() => setEditingId(app.id)}
@@ -193,15 +185,7 @@ function ApplicationList() {
                   <DeleteButton application={app} />
                 </td>
               </tr>
-              {notesOpen && (
-                <tr className="border-b last:border-0">
-                  <td colSpan={7} className="pb-2">
-                    <div className="w-0 min-w-full text-sm wrap-break-word whitespace-pre-wrap text-gray-700">
-                      {app.notes}
-                    </div>
-                  </td>
-                </tr>
-              )}
+              {shownNotes != null && <NotesRow notes={shownNotes} colSpan={7} />}
             </Fragment>
           )
         })}
