@@ -4,6 +4,7 @@ import type { SubmitEvent } from 'react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import CompanyField from '../companies/CompanyField.tsx'
+import NotesField from '../components/NotesField.tsx'
 import ReferrerField from '../people/ReferrerField.tsx'
 import { localDate, startOfDay } from './dates.ts'
 
@@ -46,6 +47,7 @@ function ApplicationForm() {
         status,
         applied_at: status === 'applied' ? appliedAt(String(fields.get('applied_at'))) : undefined,
         referred_by: referrer ? Number(referrer) : undefined,
+        notes: String(fields.get('notes')),
         postings: url ? [{ url }] : [],
       },
       {
@@ -107,10 +109,11 @@ function ApplicationForm() {
         </label>
       )}
       <ReferrerField company={company} error={fieldErrors?.referred_by} />
+      <NotesField error={fieldErrors?.notes} />
       <button
         type="submit"
         disabled={mutation.isPending}
-        className="mt-6 rounded bg-black px-4 py-1 text-white disabled:opacity-50"
+        className="rounded bg-black px-4 py-1 text-white disabled:opacity-50"
       >
         Add
       </button>

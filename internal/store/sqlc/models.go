@@ -17,6 +17,7 @@ type Application struct {
 	CreatedAt  string
 	UpdatedAt  string
 	ReferredBy sql.NullInt64
+	Notes      sql.NullString
 }
 
 type Company struct {

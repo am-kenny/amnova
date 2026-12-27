@@ -24,7 +24,7 @@ func (q *Queries) DeleteApplication(ctx context.Context, id int64) (int64, error
 }
 
 const getApplication = `-- name: GetApplication :one
-SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.referred_by, p.name AS referred_by_name, a.created_at, a.updated_at
+SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.referred_by, p.name AS referred_by_name, a.notes, a.created_at, a.updated_at
 FROM applications a
 JOIN companies c ON c.id = a.company_id
 LEFT JOIN people p ON p.id = a.referred_by
@@ -40,6 +40,7 @@ type GetApplicationRow struct {
 	AppliedAt      sql.NullString
 	ReferredBy     sql.NullInt64
 	ReferredByName sql.NullString
+	Notes          sql.NullString
 	CreatedAt      string
 	UpdatedAt      string
 }
@@ -56,6 +57,7 @@ func (q *Queries) GetApplication(ctx context.Context, id int64) (GetApplicationR
 		&i.AppliedAt,
 		&i.ReferredBy,
 		&i.ReferredByName,
+		&i.Notes,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -63,9 +65,9 @@ func (q *Queries) GetApplication(ctx context.Context, id int64) (GetApplicationR
 }
 
 const insertApplication = `-- name: InsertApplication :one
-INSERT INTO applications (company_id, role, status, applied_at, referred_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
-RETURNING id, company_id, role, status, applied_at, created_at, updated_at, referred_by
+INSERT INTO applications (company_id, role, status, applied_at, referred_by, notes, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, company_id, role, status, applied_at, created_at, updated_at, referred_by, notes
 `
 
 type InsertApplicationParams struct {
@@ -74,6 +76,7 @@ type InsertApplicationParams struct {
 	Status     string
 	AppliedAt  sql.NullString
 	ReferredBy sql.NullInt64
+	Notes      sql.NullString
 	CreatedAt  string
 	UpdatedAt  string
 }
@@ -85,6 +88,7 @@ func (q *Queries) InsertApplication(ctx context.Context, arg InsertApplicationPa
 		arg.Status,
 		arg.AppliedAt,
 		arg.ReferredBy,
+		arg.Notes,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -98,12 +102,13 @@ func (q *Queries) InsertApplication(ctx context.Context, arg InsertApplicationPa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ReferredBy,
+		&i.Notes,
 	)
 	return i, err
 }
 
 const listApplications = `-- name: ListApplications :many
-SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.referred_by, p.name AS referred_by_name, a.created_at, a.updated_at
+SELECT a.id, a.company_id, c.name AS company_name, a.role, a.status, a.applied_at, a.referred_by, p.name AS referred_by_name, a.notes, a.created_at, a.updated_at
 FROM applications a
 JOIN companies c ON c.id = a.company_id
 LEFT JOIN people p ON p.id = a.referred_by
@@ -119,6 +124,7 @@ type ListApplicationsRow struct {
 	AppliedAt      sql.NullString
 	ReferredBy     sql.NullInt64
 	ReferredByName sql.NullString
+	Notes          sql.NullString
 	CreatedAt      string
 	UpdatedAt      string
 }
@@ -141,6 +147,7 @@ func (q *Queries) ListApplications(ctx context.Context) ([]ListApplicationsRow, 
 			&i.AppliedAt,
 			&i.ReferredBy,
 			&i.ReferredByName,
+			&i.Notes,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -159,7 +166,7 @@ func (q *Queries) ListApplications(ctx context.Context) ([]ListApplicationsRow, 
 
 const updateApplication = `-- name: UpdateApplication :exec
 UPDATE applications
-SET company_id = ?, role = ?, status = ?, applied_at = ?, referred_by = ?, updated_at = ?
+SET company_id = ?, role = ?, status = ?, applied_at = ?, referred_by = ?, notes = ?, updated_at = ?
 WHERE id = ?
 `
 
@@ -169,6 +176,7 @@ type UpdateApplicationParams struct {
 	Status     string
 	AppliedAt  sql.NullString
 	ReferredBy sql.NullInt64
+	Notes      sql.NullString
 	UpdatedAt  string
 	ID         int64
 }
@@ -180,6 +188,7 @@ func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationPa
 		arg.Status,
 		arg.AppliedAt,
 		arg.ReferredBy,
+		arg.Notes,
 		arg.UpdatedAt,
 		arg.ID,
 	)

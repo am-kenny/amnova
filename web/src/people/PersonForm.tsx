@@ -3,6 +3,7 @@ import type { SubmitEvent } from 'react'
 import { ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import CompanyField from '../companies/CompanyField.tsx'
+import NotesField from '../components/NotesField.tsx'
 import { useSavePerson } from './usePeople.ts'
 
 type Person = components['schemas']['Person']
@@ -65,10 +66,7 @@ function PersonForm({ person, onDone }: { person?: Person; onDone?: () => void }
         />
         {fieldErrors?.linkedin_url && <span className="text-red-600">{fieldErrors.linkedin_url}</span>}
       </label>
-      <label className="flex w-full flex-col gap-1 text-sm">
-        Notes
-        <textarea name="notes" rows={2} defaultValue={person?.notes} className="rounded border px-2 py-1" />
-      </label>
+      <NotesField notes={person?.notes} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="is_referrer" defaultChecked={person?.is_referrer} />
         Agreed to refer me

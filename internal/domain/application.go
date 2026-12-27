@@ -13,6 +13,7 @@ type ApplicationInput struct {
 	Status      Status
 	AppliedAt   *time.Time
 	ReferredBy  *int64
+	Notes       string
 	PostingURLs []string
 }
 
@@ -27,6 +28,7 @@ func (in ApplicationInput) Validate(now time.Time) (ApplicationInput, error) {
 		Role:       strings.TrimSpace(in.Role),
 		Status:     in.Status,
 		ReferredBy: in.ReferredBy,
+		Notes:      strings.TrimSpace(in.Notes),
 	}
 
 	if out.CompanyID == 0 {
@@ -84,6 +86,7 @@ type Application struct {
 	Status     Status
 	AppliedAt  *time.Time
 	ReferredBy *PersonRef
+	Notes      string
 	CreatedAt  time.Time
 	Postings   []Posting
 }
@@ -95,6 +98,7 @@ type ApplicationUpdate struct {
 	Status     *Status
 	AppliedAt  *time.Time
 	ReferredBy *int64
+	Notes      *string
 }
 
 // Update applies u to the application.
@@ -135,6 +139,9 @@ func (a *Application) Update(u ApplicationUpdate, now time.Time) error {
 		if *u.ReferredBy != 0 {
 			next.ReferredBy = &PersonRef{ID: *u.ReferredBy}
 		}
+	}
+	if u.Notes != nil {
+		next.Notes = strings.TrimSpace(*u.Notes)
 	}
 
 	if len(errs) > 0 {

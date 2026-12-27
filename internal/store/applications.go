@@ -37,6 +37,7 @@ func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInpu
 		Status:     string(in.Status),
 		AppliedAt:  nullTime(in.AppliedAt),
 		ReferredBy: nullIDPtr(in.ReferredBy),
+		Notes:      nullString(in.Notes),
 		CreatedAt:  stamp,
 		UpdatedAt:  stamp,
 	})
@@ -133,6 +134,7 @@ func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.Applic
 		Status:     string(app.Status),
 		AppliedAt:  nullTime(app.AppliedAt),
 		ReferredBy: nullIDPtr(referredBy),
+		Notes:      nullString(app.Notes),
 		UpdatedAt:  formatTime(now),
 		ID:         app.ID,
 	})
@@ -238,6 +240,7 @@ func toApplication(r sqlc.GetApplicationRow) (domain.Application, error) {
 		Role:      r.Role,
 		Status:    domain.Status(r.Status),
 		AppliedAt: applied,
+		Notes:     r.Notes.String,
 		CreatedAt: created,
 	}
 	if r.ReferredBy.Valid {

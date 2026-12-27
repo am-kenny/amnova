@@ -31,6 +31,7 @@ func TestValidateApplication(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.in.CompanyID = 1
 			tt.in.Role = "\tDevOps Engineer\n"
+			tt.in.Notes = "\nSome note\n"
 			tt.in.PostingURLs = []string{" https://jobs.example.com/1\n"}
 
 			got, err := tt.in.Validate(now)
@@ -43,6 +44,9 @@ func TestValidateApplication(t *testing.T) {
 			}
 			if got.Role != "DevOps Engineer" {
 				t.Errorf("role = %q, want it trimmed", got.Role)
+			}
+			if got.Notes != "Some note" {
+				t.Errorf("notes = %q, want them trimmed", got.Notes)
 			}
 			if want := []string{"https://jobs.example.com/1"}; !slices.Equal(got.PostingURLs, want) {
 				t.Errorf("posting urls = %q, want %q", got.PostingURLs, want)
@@ -122,7 +126,7 @@ func TestValidateApplicationErrors(t *testing.T) {
 func TestApplicationUpdate(t *testing.T) {
 	recorded := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	aperture := domain.CompanyRef{ID: 1, Name: "Aperture Science"}
-	original := domain.Application{ID: 1, Company: aperture, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &recorded}
+	original := domain.Application{ID: 1, Company: aperture, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &recorded, Notes: "Some note"}
 
 	tests := []struct {
 		name   string
@@ -138,12 +142,22 @@ func TestApplicationUpdate(t *testing.T) {
 		{
 			name:   "new company and trimmed role",
 			update: domain.ApplicationUpdate{CompanyID: new(int64(2)), Role: new("\tSRE\n")},
-			want:   domain.Application{ID: 1, Company: domain.CompanyRef{ID: 2}, Role: "SRE", Status: domain.StatusApplied, AppliedAt: &recorded},
+			want:   domain.Application{ID: 1, Company: domain.CompanyRef{ID: 2}, Role: "SRE", Status: domain.StatusApplied, AppliedAt: &recorded, Notes: "Some note"},
 		},
 		{
 			name:   "status follows the status rules",
 			update: domain.ApplicationUpdate{Status: new(domain.StatusSaved)},
-			want:   domain.Application{ID: 1, Company: aperture, Role: "DevOps Engineer", Status: domain.StatusSaved},
+			want:   domain.Application{ID: 1, Company: aperture, Role: "DevOps Engineer", Status: domain.StatusSaved, Notes: "Some note"},
+		},
+		{
+			name:   "trimmed notes",
+			update: domain.ApplicationUpdate{Notes: new(" Some note\n")},
+			want:   domain.Application{ID: 1, Company: aperture, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &recorded, Notes: "Some note"},
+		},
+		{
+			name:   "empty notes clear them",
+			update: domain.ApplicationUpdate{Notes: new("  ")},
+			want:   domain.Application{ID: 1, Company: aperture, Role: "DevOps Engineer", Status: domain.StatusApplied, AppliedAt: &recorded},
 		},
 	}
 

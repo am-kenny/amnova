@@ -34,6 +34,7 @@ func (s *fakeStore) CreateApplication(_ context.Context, in domain.ApplicationIn
 		Role:      in.Role,
 		Status:    in.Status,
 		AppliedAt: in.AppliedAt,
+		Notes:     in.Notes,
 		CreatedAt: now,
 		Postings:  postings,
 	}
@@ -101,7 +102,7 @@ func TestCreateApplication(t *testing.T) {
 	}
 
 	rec := do(t, store, http.MethodPost, "/api/v1/applications",
-		`{"company_id":1,"role":" DevOps Engineer ","status":"applied","referred_by":1,"postings":[{"url":" https://jobs.example.com/1 "}]}`)
+		`{"company_id":1,"role":" DevOps Engineer ","status":"applied","referred_by":1,"notes":" Some notes ","postings":[{"url":" https://jobs.example.com/1 "}]}`)
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusCreated, rec.Body)
@@ -117,6 +118,7 @@ func TestCreateApplication(t *testing.T) {
 		Status:     oapi.StatusApplied,
 		AppliedAt:  &now,
 		ReferredBy: &oapi.PersonRef{Id: 1, Name: "Jane Doe"},
+		Notes:      new("Some notes"),
 		CreatedAt:  now,
 		Postings:   []oapi.Posting{{Id: 1, ApplicationId: new(int64(1)), Url: "https://jobs.example.com/1", CreatedAt: now}},
 	}
@@ -205,7 +207,7 @@ func TestUpdateApplication(t *testing.T) {
 	}
 
 	rec := do(t, store, http.MethodPatch, "/api/v1/applications/1",
-		`{"company_id":2,"role":"SRE","status":"interviewing"}`)
+		`{"company_id":2,"role":"SRE","status":"interviewing","notes":"Some notes"}`)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body)
@@ -220,6 +222,7 @@ func TestUpdateApplication(t *testing.T) {
 		Role:      "SRE",
 		Status:    oapi.StatusInterviewing,
 		AppliedAt: &now,
+		Notes:     new("Some notes"),
 		CreatedAt: now,
 		Postings:  []oapi.Posting{},
 	}

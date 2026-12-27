@@ -69,7 +69,7 @@ func TestCreateAndListApplications(t *testing.T) {
 
 	inputs := []domain.ApplicationInput{
 		{CompanyID: aperture, Role: "DevOps Engineer", Status: domain.StatusSaved},
-		{CompanyID: blackMesa, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, PostingURLs: []string{greenhouseURL}},
+		{CompanyID: blackMesa, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, Notes: "Some note", PostingURLs: []string{greenhouseURL}},
 	}
 	clocks := []time.Time{created, later}
 
@@ -86,7 +86,7 @@ func TestCreateAndListApplications(t *testing.T) {
 	want := []domain.Application{
 		{ID: apps[0].ID, Company: domain.CompanyRef{ID: aperture, Name: "Aperture Science"}, Role: "DevOps Engineer", Status: domain.StatusSaved, CreatedAt: created.UTC()},
 		{
-			ID: apps[1].ID, Company: domain.CompanyRef{ID: blackMesa, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, CreatedAt: later,
+			ID: apps[1].ID, Company: domain.CompanyRef{ID: blackMesa, Name: "Black Mesa"}, Role: "Platform Engineer", Status: domain.StatusApplied, AppliedAt: &later, Notes: "Some note", CreatedAt: later,
 			Postings: []domain.Posting{{ID: 1, ApplicationID: new(apps[1].ID), URL: greenhouseURL, CreatedAt: later}},
 		},
 	}
@@ -133,6 +133,7 @@ func TestUpdateApplication(t *testing.T) {
 		CompanyID: &other.Company.ID,
 		Role:      new("SRE"),
 		Status:    new(domain.StatusApplied),
+		Notes:     new("Some note"),
 	}, applied)
 	if err != nil {
 		t.Fatalf("UpdateApplication: %v", err)
@@ -144,6 +145,7 @@ func TestUpdateApplication(t *testing.T) {
 	want.Role = "SRE"
 	want.Status = domain.StatusApplied
 	want.AppliedAt = &applied
+	want.Notes = "Some note"
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("UpdateApplication =\n%+v\nwant\n%+v", got, want)
 	}
