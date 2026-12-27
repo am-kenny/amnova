@@ -229,6 +229,7 @@ export interface components {
              * @description The person who referred the application.
              */
             referred_by?: number;
+            notes?: string;
             /** @description Postings created together with the application, in this order. */
             postings?: components["schemas"]["NewPosting"][];
         };
@@ -241,6 +242,7 @@ export interface components {
             /** Format: date-time */
             applied_at?: string | null;
             referred_by?: components["schemas"]["PersonRef"];
+            notes?: string;
             /** Format: date-time */
             created_at: string;
             postings: components["schemas"]["Posting"][];
@@ -263,6 +265,7 @@ export interface components {
              * @description The person who referred the application. Null clears it.
              */
             referred_by?: number | null;
+            notes?: string;
         };
         CompanyInput: {
             /** @description Must be unique, ignoring case. */
