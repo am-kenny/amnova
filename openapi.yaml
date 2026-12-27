@@ -388,6 +388,8 @@ components:
           type: integer
           format: int64
           description: The person who referred the application.
+        notes:
+          type: string
         postings:
           type: array
           description: Postings created together with the application, in this order.
@@ -412,6 +414,8 @@ components:
           nullable: true
         referred_by:
           $ref: "#/components/schemas/PersonRef"
+        notes:
+          type: string
         created_at:
           type: string
           format: date-time
@@ -443,6 +447,8 @@ components:
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
           x-go-type-skip-optional-pointer: true
+        notes:
+          type: string
     CompanyInput:
       type: object
       required: [name]

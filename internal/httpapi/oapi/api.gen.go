@@ -73,6 +73,7 @@ type Application struct {
 	Company    CompanyRef `json:"company"`
 	CreatedAt  time.Time  `json:"created_at"`
 	Id         int64      `json:"id"`
+	Notes      *string    `json:"notes,omitempty"`
 	Postings   []Posting  `json:"postings"`
 	ReferredBy *PersonRef `json:"referred_by,omitempty"`
 	Role       string     `json:"role"`
@@ -84,6 +85,7 @@ type ApplicationInput struct {
 	// AppliedAt Defaults to now when the status is applied. Must be empty when the status is saved.
 	AppliedAt *time.Time `json:"applied_at,omitempty"`
 	CompanyId int64      `json:"company_id"`
+	Notes     *string    `json:"notes,omitempty"`
 
 	// Postings Postings created together with the application, in this order.
 	Postings *[]NewPosting `json:"postings,omitempty"`
@@ -103,7 +105,8 @@ type ApplicationUpdate struct {
 	AppliedAt *time.Time `json:"applied_at,omitempty"`
 
 	// CompanyId Moves the application to this company.
-	CompanyId *int64 `json:"company_id,omitempty"`
+	CompanyId *int64  `json:"company_id,omitempty"`
+	Notes     *string `json:"notes,omitempty"`
 
 	// ReferredBy The person who referred the application. Null clears it.
 	ReferredBy nullable.Nullable[int64] `json:"referred_by"`

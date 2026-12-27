@@ -49,6 +49,7 @@ func (a *api) CreateApplication(ctx context.Context, req oapi.CreateApplicationR
 		Status:      domain.Status(req.Body.Status),
 		AppliedAt:   req.Body.AppliedAt,
 		ReferredBy:  req.Body.ReferredBy,
+		Notes:       valueOrEmpty(req.Body.Notes),
 		PostingURLs: links,
 	}.Validate(now)
 
@@ -123,6 +124,7 @@ func applicationUpdateFromAPI(in oapi.ApplicationUpdate) (domain.ApplicationUpda
 		Role:      in.Role,
 		Status:    (*domain.Status)(in.Status),
 		AppliedAt: in.AppliedAt,
+		Notes:     in.Notes,
 	}
 
 	if in.ReferredBy.IsSpecified() {
@@ -149,6 +151,7 @@ func applicationToAPI(app domain.Application) oapi.Application {
 		Role:      app.Role,
 		Status:    oapi.Status(app.Status),
 		AppliedAt: app.AppliedAt,
+		Notes:     nilIfEmpty(app.Notes),
 		CreatedAt: app.CreatedAt,
 		Postings:  postings,
 	}
