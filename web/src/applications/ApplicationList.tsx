@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { SquarePen, Trash } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { SquarePen, StickyNote, Trash } from 'lucide-react'
 import { api, ProblemError } from '../api/client.ts'
 import type { components } from '../api/schema'
 import ApplicationEditForm from './ApplicationEditForm.tsx'
@@ -106,6 +106,7 @@ function DeleteButton({ application }: { application: Application }) {
 
 function ApplicationList() {
   const [editingId, setEditingId] = useState<number>()
+  const [openNotes, setOpenNotes] = useState<Set<number>>(new Set())
   const { data, dataUpdatedAt, isPending, error } = useQuery({
     queryKey: ['applications'],
     queryFn: async () => {
@@ -114,6 +115,14 @@ function ApplicationList() {
       return data
     },
   })
+
+  function toggleNotes(id: number) {
+    setOpenNotes((open) => {
+      const next = new Set(open)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
 
   if (isPending) return <p className="text-gray-500">Loading applications...</p>
   if (error) return <p className="text-red-600">Could not load applications: {error.message}</p>
@@ -133,41 +142,69 @@ function ApplicationList() {
         </tr>
       </thead>
       <tbody>
-        {data.map((app) =>
-          app.id === editingId ? (
-            <tr key={app.id} className="border-b last:border-0">
-              <td colSpan={7}>
-                <ApplicationEditForm application={app} onDone={() => setEditingId(undefined)} />
-              </td>
-            </tr>
-          ) : (
-            <tr key={app.id} className="border-b last:border-0">
-              <td className="py-2">{app.company.name}</td>
-              <td className="py-2">{app.role}</td>
-              <td className="py-2">
-                <StatusSelect application={app} />
-              </td>
-              <td className="py-2">
-                <AppliedDate application={app} now={dataUpdatedAt} />
-              </td>
-              <td className="py-2">{app.referred_by?.name ?? '-'}</td>
-              <td className="py-2">
-                <PostingLinks postings={app.postings} />
-              </td>
-              <td className="py-2 text-right whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => setEditingId(app.id)}
-                  title="Edit"
-                  className="rounded p-1 hover:bg-gray-100"
-                >
-                  <SquarePen className="size-4" />
-                </button>
-                <DeleteButton application={app} />
-              </td>
-            </tr>
-          ),
-        )}
+        {data.map((app) => {
+          if (app.id === editingId) {
+            return (
+              <tr key={app.id} className="border-b last:border-0">
+                <td colSpan={7}>
+                  <ApplicationEditForm application={app} onDone={() => setEditingId(undefined)} />
+                </td>
+              </tr>
+            )
+          }
+
+          const notesOpen = app.notes != null && openNotes.has(app.id)
+
+          return (
+            <Fragment key={app.id}>
+              <tr className={notesOpen ? '' : 'border-b last:border-0'}>
+                <td className="py-2">{app.company.name}</td>
+                <td className="py-2">{app.role}</td>
+                <td className="py-2">
+                  <StatusSelect application={app} />
+                </td>
+                <td className="py-2">
+                  <AppliedDate application={app} now={dataUpdatedAt} />
+                </td>
+                <td className="py-2">{app.referred_by?.name ?? '-'}</td>
+                <td className="py-2">
+                  <PostingLinks postings={app.postings} />
+                </td>
+                <td className="py-2 text-right whitespace-nowrap">
+                  {app.notes != null && (
+                    <button
+                      type="button"
+                      onClick={() => toggleNotes(app.id)}
+                      title={notesOpen ? 'Hide notes' : 'Show notes'}
+                      aria-expanded={notesOpen}
+                      className={`rounded p-1 hover:bg-gray-100 ${notesOpen ? 'bg-gray-100' : ''}`}
+                    >
+                      <StickyNote className="size-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditingId(app.id)}
+                    title="Edit"
+                    className="rounded p-1 hover:bg-gray-100"
+                  >
+                    <SquarePen className="size-4" />
+                  </button>
+                  <DeleteButton application={app} />
+                </td>
+              </tr>
+              {notesOpen && (
+                <tr className="border-b last:border-0">
+                  <td colSpan={7} className="pb-2">
+                    <div className="w-0 min-w-full text-sm wrap-break-word whitespace-pre-wrap text-gray-700">
+                      {app.notes}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          )
+        })}
       </tbody>
     </table>
   )
