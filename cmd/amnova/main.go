@@ -83,5 +83,5 @@ func newRouter(st *store.Store, sessions scs.Store, password string, ui fs.FS) h
 	health.Register(mux, st)
 	mux.Handle("/api/", httpapi.NewAPI(st, sessions, password, time.Now))
 	mux.Handle("/", webui.Handler(ui))
-	return mux
+	return httpapi.SecurityHeaders(mux)
 }
