@@ -157,6 +157,14 @@ func TestBadRequest(t *testing.T) {
 	}
 }
 
+func TestBodyTooLarge(t *testing.T) {
+	body := `{"password":"` + strings.Repeat("a", 1<<20) + `"}`
+
+	rec := serve(t, newAPI(&fakeStore{}), http.MethodPost, "/api/v1/auth/login", body)
+
+	wantProblem(t, rec, http.StatusRequestEntityTooLarge, "body_too_large")
+}
+
 func TestUnknownRoute(t *testing.T) {
 	tests := []struct {
 		name, method, path string

@@ -13,6 +13,8 @@ import (
 
 const basePath = "/api/v1"
 
+const maxBodyBytes = 1 << 20
+
 // Store is what the API needs from storage.
 type Store interface {
 	ApplicationStore
@@ -57,7 +59,7 @@ func NewAPI(store Store, sessions scs.Store, password string, now func() time.Ti
 		ErrorHandlerFunc: badRequest,
 	})
 
-	return logRequests(recoverPanics(rejectCrossOrigin(sm.LoadAndSave(a.requireLogin(handler)))))
+	return logRequests(recoverPanics(rejectCrossOrigin(sm.LoadAndSave(a.requireLogin(http.MaxBytesHandler(handler, maxBodyBytes))))))
 }
 
 // newSessionManager returns the session manager of the API.
