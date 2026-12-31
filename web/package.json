@@ -13,6 +13,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.171.0",
+    "iso-3166": "^4.4.0",
     "lucide-react": "^1.89.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

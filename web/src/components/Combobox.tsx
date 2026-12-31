@@ -1,18 +1,20 @@
 import { Fragment, useEffect, useId, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 
-export type Item = { id: number; name: string }
+type Id = number | string
+
+export type Item<T extends Id = number> = { id: T; name: string }
 
 // Option is an item to pick. Options with the same group must follow each other.
-export type Option = { item: Item; group?: string; detail?: ReactNode }
+export type Option<T extends Id = number> = { item: Item<T>; group?: string; detail?: ReactNode }
 
-type Props = {
+type Props<T extends Id> = {
   label: string
   // The form field that submits the picked item's id, empty until one is picked
   name: string
-  options: Option[]
-  picked?: Item
-  onPick: (item?: Item) => void
+  options: Option<T>[]
+  picked?: Item<T>
+  onPick: (item?: Item<T>) => void
   // Leaving an optional field empty clears the picked item
   optional?: boolean
   // Offers to add the typed name when no item has it
@@ -22,7 +24,7 @@ type Props = {
 }
 
 // Combobox is a text field that searches the options while typing.
-function Combobox({ label, name, options, picked, onPick, optional, add, children }: Props) {
+function Combobox<T extends Id>({ label, name, options, picked, onPick, optional, add, children }: Props<T>) {
   const id = useId()
   // What is being typed, undefined while the field shows the picked item
   const [text, setText] = useState<string>()
