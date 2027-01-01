@@ -58,7 +58,7 @@ func (in ApplicationInput) Validate(now time.Time) (ApplicationInput, error) {
 
 	seen := make(map[string]bool, len(in.PostingURLs))
 	for i, link := range in.PostingURLs {
-		link = strings.TrimSpace(link)
+		link = cleanPostingURL(link)
 		field := "postings." + strconv.Itoa(i) + ".url"
 
 		if problem := checkURL(link); problem != "" {

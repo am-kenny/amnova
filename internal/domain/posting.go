@@ -2,7 +2,6 @@ package domain
 
 import (
 	"errors"
-	"strings"
 	"time"
 )
 
@@ -22,7 +21,7 @@ func (in PostingInput) Validate() (PostingInput, error) {
 
 	out := PostingInput{
 		ApplicationID: in.ApplicationID,
-		URL:           strings.TrimSpace(in.URL),
+		URL:           cleanPostingURL(in.URL),
 	}
 
 	if out.ApplicationID == 0 {

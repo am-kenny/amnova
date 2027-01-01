@@ -2,7 +2,6 @@ package domain
 
 import (
 	"errors"
-	"net/url"
 	"strings"
 	"time"
 )
@@ -58,17 +57,6 @@ func (in PersonInput) Validate() (PersonInput, error) {
 	}
 
 	return out, nil
-}
-
-// isLinkedIn checks if a URL host is linkedin.com or one of its subdomains.
-func isLinkedIn(s string) bool {
-	u, err := url.Parse(s)
-	if err != nil {
-		return false
-	}
-
-	host := strings.ToLower(u.Hostname())
-	return host == "linkedin.com" || strings.HasSuffix(host, ".linkedin.com")
 }
 
 // Person is a stored person.

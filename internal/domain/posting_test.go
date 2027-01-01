@@ -9,14 +9,29 @@ import (
 )
 
 func TestValidatePosting(t *testing.T) {
-	got, err := domain.PostingInput{ApplicationID: 1, URL: " https://jobs.example.com/1\n"}.Validate()
-	if err != nil {
-		t.Fatalf("Validate: %v", err)
+	tests := []struct {
+		name string
+		url  string
+		want string
+	}{
+		{"spaces", " https://jobs.example.com/1?gh_jid=1\n", "https://jobs.example.com/1?gh_jid=1"},
+		{"LinkedIn search", "https://www.linkedin.com/jobs/search-results/?currentJobId=4507350989&refId=1&keywords=DevOps", "https://www.linkedin.com/jobs/view/4507350989/"},
+		{"LinkedIn job page", "https://www.linkedin.com/jobs/view/4507350989/?trackingId=1", "https://www.linkedin.com/jobs/view/4507350989/"},
+		{"LinkedIn without a job", "https://www.linkedin.com/jobs/search/?keywords=DevOps", "https://www.linkedin.com/jobs/search/?keywords=DevOps"},
 	}
 
-	want := domain.PostingInput{ApplicationID: 1, URL: "https://jobs.example.com/1"}
-	if got != want {
-		t.Errorf("Validate = %+v, want %+v", got, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.PostingInput{ApplicationID: 1, URL: tt.url}.Validate()
+			if err != nil {
+				t.Fatalf("Validate: %v", err)
+			}
+
+			want := domain.PostingInput{ApplicationID: 1, URL: tt.want}
+			if got != want {
+				t.Errorf("Validate = %+v, want %+v", got, want)
+			}
+		})
 	}
 }
 
