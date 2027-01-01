@@ -1,6 +1,9 @@
 package domain
 
-import "net/url"
+import (
+	"net/url"
+	"strings"
+)
 
 // checkURL returns what is wrong with a URL, or "" if it is valid.
 func checkURL(s string) string {
@@ -14,4 +17,15 @@ func checkURL(s string) string {
 	}
 
 	return ""
+}
+
+// isLinkedIn checks if a URL host is linkedin.com or one of its subdomains.
+func isLinkedIn(s string) bool {
+	u, err := url.Parse(s)
+	if err != nil {
+		return false
+	}
+
+	host := strings.ToLower(u.Hostname())
+	return host == "linkedin.com" || strings.HasSuffix(host, ".linkedin.com")
 }
