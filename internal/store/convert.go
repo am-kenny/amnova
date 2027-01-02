@@ -37,3 +37,22 @@ func parseNullTime(s sql.NullString) (*time.Time, error) {
 
 	return &t, nil
 }
+
+// nullID returns id as a nullable database id.
+func nullID(id int64) sql.NullInt64 {
+	return sql.NullInt64{Int64: id, Valid: true}
+}
+
+// nullIDPtr returns id as a nullable database id.
+func nullIDPtr(id *int64) sql.NullInt64 {
+	if id == nil {
+		return sql.NullInt64{}
+	}
+
+	return nullID(*id)
+}
+
+// nullString returns s as a nullable database text.
+func nullString(s string) sql.NullString {
+	return sql.NullString{String: s, Valid: s != ""}
+}

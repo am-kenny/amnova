@@ -190,16 +190,4 @@ func toPerson(r sqlc.Person, companyName sql.NullString) (domain.Person, error) 
 	return p, nil
 }
 
-// nullIDPtr returns id as a nullable database id.
-func nullIDPtr(id *int64) sql.NullInt64 {
-	if id == nil {
-		return sql.NullInt64{}
-	}
 
-	return nullID(*id)
-}
-
-// nullString returns s as a nullable database text.
-func nullString(s string) sql.NullString {
-	return sql.NullString{String: s, Valid: s != ""}
-}
