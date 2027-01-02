@@ -55,15 +55,7 @@ func (s *Store) ListCompanies(ctx context.Context) ([]domain.Company, error) {
 // GetCompany returns the company with the id.
 // Returns domain.ErrNotFound for an unknown id.
 func (s *Store) GetCompany(ctx context.Context, id int64) (domain.Company, error) {
-	r, err := sqlc.New(s.db).GetCompany(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Company{}, domain.ErrNotFound
-	}
-	if err != nil {
-		return domain.Company{}, fmt.Errorf("get company: %w", err)
-	}
-
-	return toCompany(r)
+	return getCompany(ctx, sqlc.New(s.db), id)
 }
 
 // UpdateCompany applies u to the company and returns it.
@@ -77,15 +69,7 @@ func (s *Store) UpdateCompany(ctx context.Context, id int64, u domain.CompanyUpd
 
 // updateCompany applies u to the stored company.
 func updateCompany(ctx context.Context, q *sqlc.Queries, id int64, u domain.CompanyUpdate, now time.Time) (domain.Company, error) {
-	r, err := q.GetCompany(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Company{}, domain.ErrNotFound
-	}
-	if err != nil {
-		return domain.Company{}, fmt.Errorf("get company: %w", err)
-	}
-
-	c, err := toCompany(r)
+	c, err := getCompany(ctx, q, id)
 	if err != nil {
 		return domain.Company{}, err
 	}
@@ -125,6 +109,20 @@ func (s *Store) DeleteCompany(ctx context.Context, id int64) error {
 	}
 
 	return nil
+}
+
+// getCompany reads one company.
+// Returns domain.ErrNotFound for an unknown id.
+func getCompany(ctx context.Context, q *sqlc.Queries, id int64) (domain.Company, error) {
+	r, err := q.GetCompany(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Company{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Company{}, fmt.Errorf("get company: %w", err)
+	}
+
+	return toCompany(r)
 }
 
 // toCompany builds a domain company from a stored row.
