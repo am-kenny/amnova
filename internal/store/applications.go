@@ -16,13 +16,13 @@ import (
 // CreateApplication stores a validated application with its postings and returns it.
 // Returns domain.FieldErrors for a company or referrer that does not exist.
 func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInput, now time.Time) (domain.Application, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Application{}, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	return s.inTx(ctx, func(q *sqlc.Queries) (domain.Application, error) {
+		return createApplication(ctx, q, in, now)
+	})
+}
 
-	q := sqlc.New(tx)
+// createApplication inserts an application with its postings.
+func createApplication(ctx context.Context, q *sqlc.Queries, in domain.ApplicationInput, now time.Time) (domain.Application, error) {
 	stamp := formatTime(now)
 
 	if in.ReferredBy != nil {
@@ -60,16 +60,7 @@ func (s *Store) CreateApplication(ctx context.Context, in domain.ApplicationInpu
 	}
 
 	// Read it back for the names and the postings
-	app, err := getApplication(ctx, q, r.ID)
-	if err != nil {
-		return domain.Application{}, err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return domain.Application{}, fmt.Errorf("commit: %w", err)
-	}
-
-	return app, nil
+	return getApplication(ctx, q, r.ID)
 }
 
 // ListApplications returns all applications with related postings, newest first.
@@ -103,14 +94,13 @@ func (s *Store) ListApplications(ctx context.Context) ([]domain.Application, err
 // Returns domain.ErrNotFound for an unknown id.
 // Returns domain.FieldErrors for invalid fields.
 func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.ApplicationUpdate, now time.Time) (domain.Application, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Application{}, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	return s.inTx(ctx, func(q *sqlc.Queries) (domain.Application, error) {
+		return updateApplication(ctx, q, id, u, now)
+	})
+}
 
-	q := sqlc.New(tx)
-
+// updateApplication applies u to the stored application.
+func updateApplication(ctx context.Context, q *sqlc.Queries, id int64, u domain.ApplicationUpdate, now time.Time) (domain.Application, error) {
 	app, err := getApplication(ctx, q, id)
 	if err != nil {
 		return domain.Application{}, err
@@ -146,43 +136,24 @@ func (s *Store) UpdateApplication(ctx context.Context, id int64, u domain.Applic
 	}
 
 	// Read it back for the name of a new company or referrer
-	app, err = getApplication(ctx, q, id)
-	if err != nil {
-		return domain.Application{}, err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return domain.Application{}, fmt.Errorf("commit: %w", err)
-	}
-
-	return app, nil
+	return getApplication(ctx, q, id)
 }
 
 // DeleteApplication deletes the application by id and all relevant postings.
 // Returns domain.ErrNotFound for an unknown id.
 func (s *Store) DeleteApplication(ctx context.Context, id int64) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	n, err := s.inTx(ctx, func(q *sqlc.Queries) (int64, error) {
+		if err := q.DeletePostingsByApplication(ctx, nullID(id)); err != nil {
+			return 0, fmt.Errorf("delete postings: %w", err)
+		}
 
-	q := sqlc.New(tx)
-
-	if err = q.DeletePostingsByApplication(ctx, nullID(id)); err != nil {
-		return fmt.Errorf("delete postings: %w", err)
-	}
-
-	n, err := q.DeleteApplication(ctx, id)
+		return q.DeleteApplication(ctx, id)
+	})
 	if err != nil {
 		return fmt.Errorf("delete application: %w", err)
 	}
 	if n == 0 {
 		return domain.ErrNotFound
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit: %w", err)
 	}
 
 	return nil

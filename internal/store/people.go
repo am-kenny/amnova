@@ -17,13 +17,13 @@ import (
 // Returns domain.FieldErrors for a company that does not exist
 // and domain.ErrPersonExists if another person has the email or LinkedIn URL.
 func (s *Store) CreatePerson(ctx context.Context, in domain.PersonInput, now time.Time) (domain.Person, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Person{}, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	return s.inTx(ctx, func(q *sqlc.Queries) (domain.Person, error) {
+		return createPerson(ctx, q, in, now)
+	})
+}
 
-	q := sqlc.New(tx)
+// createPerson inserts a person.
+func createPerson(ctx context.Context, q *sqlc.Queries, in domain.PersonInput, now time.Time) (domain.Person, error) {
 	stamp := formatTime(now)
 
 	id, err := q.InsertPerson(ctx, sqlc.InsertPersonParams{
@@ -42,16 +42,7 @@ func (s *Store) CreatePerson(ctx context.Context, in domain.PersonInput, now tim
 	}
 
 	// Read it back for the company name
-	p, err := getPerson(ctx, q, id)
-	if err != nil {
-		return domain.Person{}, err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return domain.Person{}, fmt.Errorf("commit: %w", err)
-	}
-
-	return p, nil
+	return getPerson(ctx, q, id)
 }
 
 // ListPeople returns every person, sorted by name.
@@ -83,14 +74,13 @@ func (s *Store) GetPerson(ctx context.Context, id int64) (domain.Person, error) 
 // Returns domain.ErrNotFound for an unknown id, domain.FieldErrors for a company that does not exist
 // and domain.ErrPersonExists if another person has the email or LinkedIn URL.
 func (s *Store) UpdatePerson(ctx context.Context, id int64, in domain.PersonInput, now time.Time) (domain.Person, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Person{}, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	return s.inTx(ctx, func(q *sqlc.Queries) (domain.Person, error) {
+		return updatePerson(ctx, q, id, in, now)
+	})
+}
 
-	q := sqlc.New(tx)
-
+// updatePerson replaces the stored person.
+func updatePerson(ctx context.Context, q *sqlc.Queries, id int64, in domain.PersonInput, now time.Time) (domain.Person, error) {
 	n, err := q.UpdatePerson(ctx, sqlc.UpdatePersonParams{
 		Name:        in.Name,
 		CompanyID:   nullIDPtr(in.CompanyID),
@@ -109,16 +99,7 @@ func (s *Store) UpdatePerson(ctx context.Context, id int64, in domain.PersonInpu
 		return domain.Person{}, domain.ErrNotFound
 	}
 
-	p, err := getPerson(ctx, q, id)
-	if err != nil {
-		return domain.Person{}, err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return domain.Person{}, fmt.Errorf("commit: %w", err)
-	}
-
-	return p, nil
+	return getPerson(ctx, q, id)
 }
 
 // DeletePerson deletes the person with the id.

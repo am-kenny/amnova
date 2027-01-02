@@ -120,6 +120,30 @@ func TestCreateApplicationUnknownCompany(t *testing.T) {
 	}
 }
 
+func TestCreateApplicationRollsBack(t *testing.T) {
+	s := mustMigrate(t)
+
+	// The second link is a duplicate, so it fails after the application is inserted
+	link := "https://example.com/jobs/1"
+	_, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
+		CompanyID:   mustCreateCompany(t, s, "Aperture", created),
+		Role:        "DevOps Engineer",
+		Status:      domain.StatusSaved,
+		PostingURLs: []string{link, link},
+	}, created)
+	if err == nil {
+		t.Fatal("CreateApplication with a duplicate link succeeded")
+	}
+
+	apps, err := s.ListApplications(t.Context())
+	if err != nil {
+		t.Fatalf("ListApplications: %v", err)
+	}
+	if len(apps) != 0 {
+		t.Errorf("ListApplications = %+v, want none", apps)
+	}
+}
+
 func TestUpdateApplication(t *testing.T) {
 	s := mustMigrate(t)
 	app := mustCreateApplication(t, s, "Aperture Science")

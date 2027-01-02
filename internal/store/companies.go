@@ -70,14 +70,13 @@ func (s *Store) GetCompany(ctx context.Context, id int64) (domain.Company, error
 // Returns domain.ErrNotFound for an unknown id, domain.FieldErrors for invalid fields
 // and domain.ErrCompanyExists if the new name is not unique.
 func (s *Store) UpdateCompany(ctx context.Context, id int64, u domain.CompanyUpdate, now time.Time) (domain.Company, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Company{}, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	return s.inTx(ctx, func(q *sqlc.Queries) (domain.Company, error) {
+		return updateCompany(ctx, q, id, u, now)
+	})
+}
 
-	q := sqlc.New(tx)
-
+// updateCompany applies u to the stored company.
+func updateCompany(ctx context.Context, q *sqlc.Queries, id int64, u domain.CompanyUpdate, now time.Time) (domain.Company, error) {
 	r, err := q.GetCompany(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Company{}, domain.ErrNotFound
@@ -105,10 +104,6 @@ func (s *Store) UpdateCompany(ctx context.Context, id int64, u domain.CompanyUpd
 	}
 	if err != nil {
 		return domain.Company{}, fmt.Errorf("update company: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return domain.Company{}, fmt.Errorf("commit: %w", err)
 	}
 
 	return c, nil
