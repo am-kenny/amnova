@@ -11,9 +11,6 @@ import (
 	"github.com/am-kenny/amnova/internal/domain"
 )
 
-// created is the clock for these tests, given in Berlin time to check the UTC conversion
-var created = time.Date(2026, 11, 25, 10, 0, 0, 0, time.FixedZone("CET", 60*60))
-
 // mustCreateApplication stores a saved application at a new company and returns it
 func mustCreateApplication(t *testing.T, s *Store, company string) domain.Application {
 	t.Helper()
@@ -120,6 +117,30 @@ func TestCreateApplicationUnknownCompany(t *testing.T) {
 	}
 	if want := (domain.FieldErrors{"company_id": "unknown company"}); !maps.Equal(got, want) {
 		t.Errorf("CreateApplication errors = %v, want %v", got, want)
+	}
+}
+
+func TestCreateApplicationRollsBack(t *testing.T) {
+	s := mustMigrate(t)
+
+	// The second link is a duplicate, so it fails after the application is inserted
+	link := "https://example.com/jobs/1"
+	_, err := s.CreateApplication(t.Context(), domain.ApplicationInput{
+		CompanyID:   mustCreateCompany(t, s, "Aperture", created),
+		Role:        "DevOps Engineer",
+		Status:      domain.StatusSaved,
+		PostingURLs: []string{link, link},
+	}, created)
+	if err == nil {
+		t.Fatal("CreateApplication with a duplicate link succeeded")
+	}
+
+	apps, err := s.ListApplications(t.Context())
+	if err != nil {
+		t.Fatalf("ListApplications: %v", err)
+	}
+	if len(apps) != 0 {
+		t.Errorf("ListApplications = %+v, want none", apps)
 	}
 }
 

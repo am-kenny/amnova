@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"time"
 
@@ -103,9 +102,4 @@ func toPosting(r sqlc.Posting) (domain.Posting, error) {
 	}
 
 	return p, nil
-}
-
-// nullID returns id as a nullable database id.
-func nullID(id int64) sql.NullInt64 {
-	return sql.NullInt64{Int64: id, Valid: true}
 }
