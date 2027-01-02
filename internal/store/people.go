@@ -170,5 +170,3 @@ func toPerson(r sqlc.Person, companyName sql.NullString) (domain.Person, error) 
 
 	return p, nil
 }
-
-

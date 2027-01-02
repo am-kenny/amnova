@@ -9,8 +9,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/am-kenny/amnova/internal/store/sqlc"
 	"modernc.org/sqlite"
+
+	"github.com/am-kenny/amnova/internal/store/sqlc"
 )
 
 const fileName = "amnova.db"
