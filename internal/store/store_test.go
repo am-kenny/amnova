@@ -4,7 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+// created is the clock for these tests, given in Berlin time to check the UTC conversion
+var created = time.Date(2026, 11, 25, 10, 0, 0, 0, time.FixedZone("CET", 60*60))
 
 // mustOpen opens a store in a fresh temporary dir and closes it when the test ends
 func mustOpen(t *testing.T) (*Store, string) {

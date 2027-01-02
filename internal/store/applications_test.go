@@ -11,9 +11,6 @@ import (
 	"github.com/am-kenny/amnova/internal/domain"
 )
 
-// created is the clock for these tests, given in Berlin time to check the UTC conversion
-var created = time.Date(2026, 11, 25, 10, 0, 0, 0, time.FixedZone("CET", 60*60))
-
 // mustCreateApplication stores a saved application at a new company and returns it
 func mustCreateApplication(t *testing.T, s *Store, company string) domain.Application {
 	t.Helper()

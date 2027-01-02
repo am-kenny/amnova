@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/am-kenny/amnova/internal/domain"
@@ -145,10 +144,4 @@ func toCompany(r sqlc.Company) (domain.Company, error) {
 		Name:      r.Name,
 		CreatedAt: created,
 	}, nil
-}
-
-// isConstraint reports whether err is the SQLite constraint violation code.
-func isConstraint(err error, code int) bool {
-	sqliteErr, ok := errors.AsType[*sqlite.Error](err)
-	return ok && sqliteErr.Code() == code
 }
